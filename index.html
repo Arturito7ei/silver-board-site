@@ -16,6 +16,15 @@
   <link rel="stylesheet" href="styles.css">
   <script>
     if ("serviceWorker" in navigator) {
+      var hadController = !!navigator.serviceWorker.controller;
+      var reloading = false;
+      navigator.serviceWorker.addEventListener("controllerchange", function () {
+        if (!hadController || reloading) return;
+        reloading = true;
+        var note = document.getElementById("swUpdate");
+        if (note) note.hidden = false;
+        window.location.reload();
+      });
       navigator.serviceWorker.register("sw.js").catch(function () {});
     }
   </script>
@@ -71,6 +80,15 @@
             <div class="brand-sub">7Ei AG · intelligence field</div>
           </div>
         </div>
+        <div class="about-wrap">
+          <button type="button" class="about-advisors" id="aboutAdvisors" aria-label="About these advisors" title="About these advisors" aria-expanded="false" aria-controls="aboutSheet">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>
+          </button>
+          <div class="about-sheet" id="aboutSheet" hidden role="dialog" aria-label="About these advisors">
+            <p id="aboutDisclaimer">Simulated advisors synthesised from each figure's public work or well-known frameworks. They are not the people, do not speak for them, and none of them is affiliated with or endorses 7Ei. Living, dead, and fictional figures are seated on merit (Silver Board Charter Art. 4).</p>
+            <button type="button" class="ghost" id="aboutClose">Close</button>
+          </div>
+        </div>
         <ol class="stepper" id="stepper" aria-label="Sitting progress">
           <li data-step="setup">Frame</li>
           <li data-step="opening">Field</li>
@@ -81,7 +99,14 @@
       </header>
 
       <div class="topic" id="topic">
-        <div class="topic-main">
+        <div class="topic-bar">
+          <button type="button" class="topic-toggle" id="topicToggle" aria-expanded="false" aria-controls="topicMain">
+            <span class="topic-toggle-kicker">On the table</span>
+            <span class="topic-summary" id="topicSummary">Open</span>
+          </button>
+          <button type="button" class="opt-chip" id="optChip" hidden aria-expanded="false" aria-controls="options">Options</button>
+        </div>
+        <div class="topic-main" id="topicMain">
           <div class="label">On the table</div>
           <p class="topic-sub" id="topicTitle" hidden></p>
           <form class="composer" id="composer">
@@ -112,7 +137,12 @@
           <div class="stage" id="stage">
             <div class="wall" aria-hidden="true"></div>
             <div class="spot" id="spot" aria-hidden="true"></div>
-            <div id="seats"></div>
+            <div class="seat-scroll" id="seatScroll">
+              <button type="button" class="seat-arrow prev" id="seatPrev" aria-label="Previous advisor">‹</button>
+              <div id="seats"></div>
+              <button type="button" class="seat-arrow next" id="seatNext" aria-label="Next advisor">›</button>
+              <div class="seat-dots" id="seatDots" role="tablist" aria-label="Advisors"></div>
+            </div>
             <div class="table" id="table" aria-hidden="true"></div>
             <div class="table-totem" id="tableTotem" aria-hidden="true"><img src="table-totem.png" alt="" draggable="false"></div>
             <div id="plates"></div>
@@ -217,11 +247,9 @@
         </aside>
       </main>
 
-      <button type="button" class="disclaimer" id="disclaimer" aria-expanded="false">
-        <span class="disclaimer-text">Simulated advisors. Not the people. No endorsement.</span>
-      </button>
     </div>
   </div>
+  <button type="button" class="sw-update" id="swUpdate" hidden>New version — tap to reload</button>
 
   <dialog id="guide" class="card-dialog">
     <h2>How a sitting works</h2>
@@ -232,7 +260,7 @@
       <li>Silver Pill synthesis. The Board speaks with <em>one voice</em>.</li>
       <li>Advice, not a decision. Human override is absolute.</li>
     </ol>
-    <p class="muted">Simulated advisors. Not the people. No endorsement.</p>
+    <p class="muted" id="guideDisclaimer">Simulated advisors. Not the people. No endorsement.</p>
     <button class="ghost" id="guideClose" type="button">Close</button>
   </dialog>
 

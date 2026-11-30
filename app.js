@@ -194,11 +194,12 @@ function renderSeats(keys) {
     if (s.pillar || s.archetype) plateBits.push(s.pillar || s.archetype);
     const plateSub = plateBits.join(" · ");
     const muteLabel = muted ? "Unmute" : "Mute";
-    const muteCtrl = `<button type="button" class="mute-btn" data-mute="${esc(key)}" aria-pressed="${muted ? "true" : "false"}" aria-label="${esc(`${muteLabel} ${displayName(s, key)}`)}">${muteLabel}</button>`;
+    const muteCtrl = `<button type="button" class="mute-btn" data-mute="${esc(key)}" aria-pressed="${muted ? "true" : "false"}" aria-label="${esc(`${muteLabel} ${displayName(s, key)}`)}">${muteIcon(muted)}</button>`;
     pl.innerHTML = `<div class="nameplate-head"><span class="status-led" aria-hidden="true"></span><b>${esc(displayName(s, key))}</b></div><small>${esc(plateSub)}</small>${muteCtrl}`;
     el.appendChild(pl);
   });
   bindArt(box);
+  updateSeatPager();
   box.querySelectorAll("[data-mute]").forEach((btn) => {
     btn.onclick = (e) => {
       e.stopPropagation();
@@ -255,7 +256,7 @@ function applyMuteChrome() {
       const muteLabel = muted ? "Unmute" : "Mute";
       btn.setAttribute("aria-pressed", muted ? "true" : "false");
       btn.setAttribute("aria-label", `${muteLabel} ${displayName(s, key)}`);
-      btn.textContent = muteLabel;
+      btn.innerHTML = muteIcon(muted);
     }
   }
 }
@@ -320,20 +321,38 @@ async function toggleMute(key) {
   }
 }
 
+const PHONE_MQ = "(max-width: 1100px), (orientation: landscape) and (max-height: 560px)";
+
 function isRoster() {
-  return matchMedia("(max-width: 940px)").matches;
+  return matchMedia(PHONE_MQ).matches;
+}
+
+function muteIcon(muted) {
+  if (muted) {
+    return `<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9H4zm12.2.8-1.4 1.4a2.5 2.5 0 0 1 0 2.6l1.4 1.4a4.5 4.5 0 0 0 0-5.4zM3 3.7 19.3 20l1.1-1.1L4.1 2.6 3 3.7z"/></svg>`;
+  }
+  return `<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9H4zm11.5 3a4.5 4.5 0 0 1-2.5 4.05v-2.2a2.5 2.5 0 0 0 0-3.7v-2.2A4.5 4.5 0 0 1 15.5 12z"/></svg>`;
 }
 
 function layoutStage() {
   const stage = $("stage");
   if (!stage || !state.seats.length) return;
   const roster = isRoster();
-  const portrait = matchMedia("(orientation: portrait)").matches;
   stage.classList.toggle("roster", roster);
-  stage.classList.toggle("roster-carousel", roster && portrait);
-    stage.classList.toggle("roster-grid", roster && !portrait);
+  stage.classList.toggle("roster-carousel", roster);
+  stage.classList.toggle("roster-grid", false);
   if (roster) {
     stage.classList.remove("plate-dock");
+    for (const id of ["signalCard", "caption", "sittingStatus", "playbar", "center"]) {
+      const node = $(id);
+      if (!node) continue;
+      node.style.left = "";
+      node.style.top = "";
+      node.style.right = "";
+      node.style.bottom = "";
+      node.style.width = "";
+      node.style.transform = "";
+    }
     for (const key of state.seats) {
       const el = $(`seat-${key}`);
       if (el) {
@@ -615,13 +634,22 @@ function showSignal(sig) {
 function renderOptions(options) {
   const box = $("options");
   const list = Array.isArray(options) ? options.filter((o) => o && o.id) : [];
+  const chip = $("optChip");
+  const topic = $("topic");
   if (!list.length) {
     box.hidden = true;
     box.innerHTML = "";
     state.selectedOption = null;
+    if (chip) chip.hidden = true;
+    topic?.classList.remove("options-open");
     return;
   }
   box.hidden = false;
+  if (chip) {
+    chip.hidden = false;
+    chip.textContent = `Options (${list.length})`;
+    chip.setAttribute("aria-expanded", topic?.classList.contains("options-open") ? "true" : "false");
+  }
   box.innerHTML = list
     .map(
       (o) =>
@@ -655,6 +683,8 @@ function applySetup(d) {
   const title = d.title || d.decision || "Sitting";
   const demoTag = d.demoLabel || (d.demo ? "Demo sitting" : "");
   $("topicTitle").textContent = demoTag ? `${demoTag} · ${title}` : title;
+  const summary = $("topicSummary");
+  if (summary) summary.textContent = title;
   renderOptions(d.options || []);
   if (d.chair) state.chairKey = d.chair;
   state.sittingMuted = Array.isArray(d.mutedSeats) ? d.mutedSeats.slice() : [];
@@ -2048,7 +2078,7 @@ function bindField() {
   };
 }
 
-const LAND_PHONE_MQ = "(orientation: landscape) and (max-height: 520px)";
+const LAND_PHONE_MQ = "(orientation: landscape) and (max-height: 560px)";
 
 function isLandscapePhone() {
   return matchMedia(LAND_PHONE_MQ).matches;
@@ -2123,9 +2153,8 @@ function bindSidebar() {
   });
   matchMedia(NARROW_MQ).addEventListener("change", syncNarrowChrome);
   matchMedia("(orientation: portrait)").addEventListener("change", syncNarrowChrome);
-  matchMedia("(max-width: 940px)").addEventListener("change", syncNarrowChrome);
+  matchMedia(PHONE_MQ).addEventListener("change", syncNarrowChrome);
   matchMedia(LAND_PHONE_MQ).addEventListener("change", syncNarrowChrome);
-  window.addEventListener("resize", syncDisclaimerPad);
   $("newSitting").onclick = () => {
     if (state.es) state.es.close();
     state.current = null;
@@ -2149,32 +2178,113 @@ function bindSidebar() {
 }
 
 function setDisclaimer(text) {
-  const el = $("disclaimer");
-  if (!el) return;
-  const span = el.querySelector(".disclaimer-text");
-  if (span) span.textContent = text;
-  else el.textContent = text;
-  syncDisclaimerPad();
+  const about = $("aboutDisclaimer");
+  const guide = $("guideDisclaimer");
+  if (about) about.textContent = text;
+  if (guide) guide.textContent = text;
 }
 
-function syncDisclaimerPad() {
-  const el = $("disclaimer");
-  if (!el) return;
-  const height = Math.ceil(el.getBoundingClientRect().height);
-  document.documentElement.style.setProperty("--disclaimer-pad", `${height}px`);
-}
-
-function bindDisclaimer() {
-  const el = $("disclaimer");
-  if (!el || el.dataset.bound) return;
-  el.dataset.bound = "1";
-  el.addEventListener("click", () => {
-    const open = el.classList.toggle("expanded");
-    el.setAttribute("aria-expanded", open ? "true" : "false");
-    syncDisclaimerPad();
+function bindAbout() {
+  const btn = $("aboutAdvisors");
+  const sheet = $("aboutSheet");
+  if (!btn || !sheet || btn.dataset.bound) return;
+  btn.dataset.bound = "1";
+  const setOpen = (open) => {
+    sheet.hidden = !open;
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+  };
+  btn.onclick = (event) => {
+    event.stopPropagation();
+    setOpen(sheet.hidden);
+  };
+  $("aboutClose")?.addEventListener("click", () => setOpen(false));
+  document.addEventListener("click", (event) => {
+    if (sheet.hidden) return;
+    if (event.target.closest("#aboutSheet, #aboutAdvisors")) return;
+    setOpen(false);
   });
-  syncDisclaimerPad();
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !sheet.hidden) setOpen(false);
+  });
 }
+
+function updateSeatPager() {
+  const scroller = $("seats");
+  const dots = $("seatDots");
+  const prev = $("seatPrev");
+  const next = $("seatNext");
+  if (!scroller || !dots) return;
+  const list = [...scroller.querySelectorAll(".seat")];
+  if (dots.childElementCount !== list.length) {
+    dots.innerHTML = list
+      .map(
+        (_, i) =>
+          `<button type="button" class="seat-dot" data-i="${i}" aria-label="Show advisor ${i + 1} of ${list.length}"></button>`,
+      )
+      .join("");
+    dots.querySelectorAll(".seat-dot").forEach((dot) => {
+      dot.onclick = () => {
+        const seat = list[Number(dot.dataset.i)];
+        seat?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+      };
+    });
+  }
+  if (!list.length) return;
+  const mid = scroller.scrollLeft + scroller.clientWidth / 2;
+  let active = 0;
+  let best = Infinity;
+  list.forEach((seat, i) => {
+    const center = seat.offsetLeft + seat.offsetWidth / 2 - scroller.offsetLeft;
+    const dist = Math.abs(center - mid);
+    if (dist < best) {
+      best = dist;
+      active = i;
+    }
+  });
+  dots.querySelectorAll(".seat-dot").forEach((dot, i) => {
+    const on = i === active;
+    dot.classList.toggle("on", on);
+    dot.setAttribute("aria-current", on ? "true" : "false");
+  });
+  const max = scroller.scrollWidth - scroller.clientWidth - 2;
+  if (prev) prev.disabled = scroller.scrollLeft <= 2;
+  if (next) next.disabled = scroller.scrollLeft >= max;
+}
+
+function bindSeatPager() {
+  const scroller = $("seats");
+  if (!scroller || scroller.dataset.pager) return;
+  scroller.dataset.pager = "1";
+  scroller.addEventListener("scroll", updateSeatPager, { passive: true });
+  $("seatPrev").onclick = () => {
+    scroller.scrollBy({ left: -Math.max(160, scroller.clientWidth * 0.72), behavior: "smooth" });
+  };
+  $("seatNext").onclick = () => {
+    scroller.scrollBy({ left: Math.max(160, scroller.clientWidth * 0.72), behavior: "smooth" });
+  };
+  window.addEventListener("resize", updateSeatPager);
+}
+
+function bindTopicChrome() {
+  const topic = $("topic");
+  const toggle = $("topicToggle");
+  const chip = $("optChip");
+  if (toggle && topic) {
+    toggle.onclick = () => {
+      const open = topic.classList.toggle("details-open");
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+    };
+  }
+  if (chip && topic) {
+    chip.onclick = () => {
+      const open = topic.classList.toggle("options-open");
+      chip.setAttribute("aria-expanded", open ? "true" : "false");
+    };
+  }
+  const update = $("swUpdate");
+  if (update) update.onclick = () => window.location.reload();
+}
+
 
 async function whenServiceWorkerReady() {
   if (!("serviceWorker" in navigator)) return;
@@ -2213,7 +2323,9 @@ async function boot() {
     if (storedMuted) state.mutedSeats = storedMuted;
   }
   if (seats.disclaimer) setDisclaimer(seats.disclaimer);
-  bindDisclaimer();
+  bindAbout();
+  bindTopicChrome();
+  bindSeatPager();
   const stored = (() => {
     try {
       return JSON.parse(localStorage.getItem(TABLE_STORE) || "null");
