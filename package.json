@@ -1,0 +1,8 @@
+{
+  "name": "silver-board-site",
+  "private": true,
+  "description": "Static Silver Board demo. Playwright is only for the smoke test.",
+  "devDependencies": {
+    "playwright": "1.49.1"
+  }
+}
