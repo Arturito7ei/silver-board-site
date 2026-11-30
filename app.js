@@ -2192,6 +2192,8 @@ function bindAbout() {
   const setOpen = (open) => {
     sheet.hidden = !open;
     btn.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) sheet.focus();
+    else btn.focus();
   };
   btn.onclick = (event) => {
     event.stopPropagation();
@@ -2309,6 +2311,7 @@ async function whenServiceWorkerReady() {
 }
 
 async function boot() {
+  bindAbout();
   await whenServiceWorkerReady();
   const seats = await api("/api/seats");
   state.byKey = Object.fromEntries((seats.advisors || []).map((a) => [a.key, a]));
@@ -2323,7 +2326,6 @@ async function boot() {
     if (storedMuted) state.mutedSeats = storedMuted;
   }
   if (seats.disclaimer) setDisclaimer(seats.disclaimer);
-  bindAbout();
   bindTopicChrome();
   bindSeatPager();
   const stored = (() => {

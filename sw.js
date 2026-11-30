@@ -1,7 +1,7 @@
 /* Static shell for GitHub Pages. Paths are relative to this file so a project
    subpath (…/silver-board-site/) works without a root-absolute URL.
    Shell files are network-first so an installed PWA leaves an old cache. */
-const CACHE = "silver-board-shell-v3";
+const CACHE = "silver-board-shell-v4";
 const SHELL = [
   "./",
   "./index.html",
@@ -30,16 +30,7 @@ self.addEventListener("activate", (event) => {
     caches
       .keys()
       .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
-      .then(() => self.clients.claim())
-      .then(() => self.clients.matchAll({ type: "window", includeUncontrolled: true }))
-      .then((clients) =>
-        Promise.all(
-          clients.map((client) => {
-            if (typeof client.navigate !== "function") return undefined;
-            return client.navigate(client.url).catch(() => undefined);
-          }),
-        ),
-      ),
+      .then(() => self.clients.claim()),
   );
 });
 
