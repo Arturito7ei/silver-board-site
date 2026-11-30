@@ -856,6 +856,9 @@ button.opt.selected, button.opt[aria-pressed="true"] {
 .tension-seats { color: var(--ink); font-size: 0.72rem; margin-left: 0.35rem; }
 .tension-note { margin-top: 0.5rem; font-size: 0.78rem; color: var(--gold); font-style: italic; }
 
+.topic-bar,
+.seat-arrow,
+.seat-dots { display: none; }
 .about-wrap { position: relative; flex-shrink: 0; }
 .about-advisors {
   width: 44px;
@@ -873,13 +876,19 @@ button.opt.selected, button.opt[aria-pressed="true"] {
 .about-advisors:hover,
 .about-advisors[aria-expanded="true"] { border-color: var(--gold); color: var(--ink); }
 .about-sheet {
-  position: absolute;
-  z-index: 80;
-  top: calc(100% + 0.35rem);
-  right: 0;
-  left: auto;
-  width: min(22rem, calc(100vw - 1.25rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
-  padding: 0.85rem 0.9rem 0.75rem;
+  position: fixed;
+  z-index: 200;
+  left: max(0.75rem, env(safe-area-inset-left, 0px));
+  right: max(0.75rem, env(safe-area-inset-right, 0px));
+  top: max(0.75rem, env(safe-area-inset-top, 0px));
+  width: auto;
+  max-width: 32rem;
+  margin: 0 auto;
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 1.5rem);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0.9rem 0.95rem 0.75rem;
   background: rgba(14, 18, 26, 0.98);
   border: 1px solid var(--line-strong);
   border-radius: 14px;
@@ -888,15 +897,15 @@ button.opt.selected, button.opt[aria-pressed="true"] {
 .about-sheet p {
   margin: 0 0 0.75rem;
   color: var(--silver);
-  font-size: 0.84rem;
-  line-height: 1.45;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  overflow: auto;
+  flex: 1 1 auto;
+  min-height: 0;
   user-select: text;
   -webkit-user-select: text;
 }
-.about-sheet .ghost { min-height: 44px; }
-@media (min-width: 700px) {
-  .about-sheet { right: auto; left: 0; }
-}
+.about-sheet .ghost { flex: 0 0 auto; min-height: 44px; align-self: flex-start; }
 
 .card-dialog {
   border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink);
@@ -1738,15 +1747,18 @@ button.opt.selected, button.opt[aria-pressed="true"] {
   .layout,
   .stage-wrap,
   .stage,
-  .panel,
-  .topic,
-  .tabpanel,
-  #tensionBox {
+  .topic {
     height: auto;
     max-height: none;
     min-height: 0;
     overflow: visible;
   }
+  .panel, .tabpanel, #tensionBox {
+    position: relative;
+    background: var(--panel);
+  }
+  #tensionBox { z-index: 1; }
+  .tabpanel { z-index: 2; }
   .layout {
     display: flex;
     flex-direction: column;
@@ -2004,6 +2016,15 @@ button.opt.selected, button.opt[aria-pressed="true"] {
   }
   .sidebar { position: sticky; top: 0; height: 100dvh; align-self: flex-start; }
   .main-column { height: auto; overflow: visible; }
+  .stage.roster-carousel .seat {
+    flex: 0 0 min(16.5rem, 42%);
+    max-width: 18rem;
+  }
+  .stage.roster .bust {
+    height: min(22rem, 38vh);
+    min-height: 12rem;
+    max-height: 22rem;
+  }
 }
 @media (max-width: 699px) and (orientation: portrait) {
   body.drawer-open { overflow: hidden; }

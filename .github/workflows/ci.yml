@@ -31,6 +31,17 @@ jobs:
       - name: Validate manifest and local assets
         run: node scripts/check-static.mjs
 
+      - name: Install Playwright
+        run: npm install --no-save --prefix "$RUNNER_TEMP/pw" playwright@1.49.1
+
+      - name: Install Chromium
+        run: npx --prefix "$RUNNER_TEMP/pw" playwright install --with-deps chromium
+
+      - name: Smoke service worker and About sheet
+        run: node scripts/smoke-about.mjs
+        env:
+          PLAYWRIGHT_PATH: ${{ runner.temp }}/pw/node_modules/playwright
+
   gitleaks:
     name: gitleaks
     runs-on: ubuntu-latest
