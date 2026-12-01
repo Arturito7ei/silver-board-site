@@ -4,8 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const require = createRequire(import.meta.url);
-const playwrightPath = process.env.PLAYWRIGHT_PATH || "playwright";
-const { chromium } = require(playwrightPath);
+const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const types = {
@@ -20,31 +19,58 @@ const types = {
   ".svg": "image/svg+xml",
 };
 
+function localFile(urlPath) {
+  if (urlPath === "/api/seats") return "data/seats.json";
+  if (urlPath === "/api/sessions") return "data/sessions.json";
+  const session = urlPath.match(/^\/api\/sessions\/([^/]+)$/);
+  if (session) return `data/sessions/${session[1]}.json`;
+  let rel = urlPath;
+  if (rel.endsWith("/")) rel += "index.html";
+  return rel.replace(/^\//, "");
+}
+
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, "http://127.0.0.1");
-  let rel = decodeURIComponent(url.pathname);
-  if (rel.endsWith("/")) rel += "index.html";
-  const file = path.join(root, rel);
+  const rel = localFile(decodeURIComponent(url.pathname));
+  const file = path.resolve(root, rel);
   if (!file.startsWith(root) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
     res.writeHead(404);
     res.end("not found");
     return;
   }
-  res.writeHead(200, { "content-type": types[path.extname(file)] || "application/octet-stream" });
+  res.writeHead(200, {
+    "content-type": types[path.extname(file)] || "application/octet-stream",
+    "cache-control": "no-store",
+  });
   fs.createReadStream(file).pipe(res);
 });
 
+const OLD_CACHE = "silver-board-shell-v3";
+const NEW_CACHE = "silver-board-shell-v4";
+const OLD_SW = `
+const CACHE = ${JSON.stringify(OLD_CACHE)};
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches.open(CACHE).then((cache) => cache.put("./old-shell", new Response("old"))).then(() => self.skipWaiting()),
+  );
+});
+self.addEventListener("activate", (event) => {
+  event.waitUntil(self.clients.claim());
+});
+`;
+
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const { port } = server.address();
+const origin = `http://127.0.0.1:${port}`;
 const browser = await chromium.launch({
   headless: true,
   executablePath: process.env.CHROME_PATH || undefined,
   args: ["--no-sandbox"],
 });
-const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-const started = Date.now();
-try {
-  await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "domcontentloaded" });
+
+async function assertPopulated(page, label) {
+  const started = Date.now();
+  await page.goto(`${origin}/`, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(
     async () => {
       const reg = await navigator.serviceWorker.getRegistration();
@@ -52,8 +78,8 @@ try {
     },
     { timeout: 5000 },
   );
-  const elapsed = Date.now() - started;
-  if (elapsed > 5000) throw new Error(`service worker activated too late (${elapsed}ms)`);
+  if (Date.now() - started > 5000) throw new Error(`${label}: service worker activated too late`);
+  await page.waitForFunction(() => document.querySelectorAll(".seat").length >= 7, { timeout: 5000 });
   await page.getByRole("button", { name: "About these advisors" }).click();
   const close = page.locator("#aboutClose");
   await close.waitFor({ state: "visible", timeout: 2000 });
@@ -61,15 +87,85 @@ try {
     const el = document.getElementById("aboutClose");
     const sheet = document.getElementById("aboutSheet");
     const r = el.getBoundingClientRect();
-    const inView = r.width > 0 && r.height > 0 && r.top >= 0 && r.left >= 0 && r.bottom <= window.innerHeight && r.right <= window.innerWidth;
+    const inView = r.width > 0 && r.height >= 44 && r.top >= 0 && r.left >= 0 && r.bottom <= window.innerHeight && r.right <= window.innerWidth;
     const point = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
     const full = (sheet?.innerText || "").includes("Charter Art. 4");
-    return { inView, owned: point === el || el.contains(point), full, bottom: Math.round(r.bottom), vh: window.innerHeight };
+    const header = document.querySelector(".topbar");
+    const seats = document.getElementById("seats");
+    const headerZ = Number(getComputedStyle(header).zIndex);
+    const seatsZ = Number(getComputedStyle(seats).zIndex);
+    return { inView, owned: point === el || el.contains(point), full, headerZ, seatsZ };
   });
   if (!hit.inView || !hit.owned || !hit.full) {
-    throw new Error(`About Close is not fully visible: ${JSON.stringify(hit)}`);
+    throw new Error(`${label}: About Close is not fully visible: ${JSON.stringify(hit)}`);
   }
-  console.log(`smoke ok; service worker activated in ${elapsed}ms; Close visible at 390x844`);
+  if (!(hit.headerZ >= 80) || (Number.isFinite(hit.seatsZ) && !(hit.headerZ > hit.seatsZ))) {
+    throw new Error(`${label}: header z-index ${hit.headerZ} is not above the seat row ${hit.seatsZ}`);
+  }
+  await page.keyboard.press("Escape");
+  const focusBack = await page.evaluate(() => document.activeElement?.id);
+  if (focusBack !== "aboutAdvisors") throw new Error(`${label}: focus did not return to the info button`);
+}
+
+async function assertUpgrade(page) {
+  await page.route("**/sw.js", (route) =>
+    route.fulfill({ status: 200, contentType: "application/javascript", body: OLD_SW }),
+  );
+  await page.goto(`${origin}/`, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(
+    async (oldName) => {
+      const reg = await navigator.serviceWorker.getRegistration();
+      const names = await caches.keys();
+      return reg?.active?.state === "activated" && names.includes(oldName);
+    },
+    OLD_CACHE,
+    { timeout: 5000 },
+  );
+  await page.unroute("**/sw.js");
+  const upgraded = page.waitForFunction(
+    async (names) => {
+      const reg = await navigator.serviceWorker.getRegistration();
+      const keys = await caches.keys();
+      return reg?.active?.state === "activated" && keys.includes(names.newName) && !keys.includes(names.oldName);
+    },
+    { oldName: OLD_CACHE, newName: NEW_CACHE },
+    { timeout: 8000 },
+  );
+  await page.evaluate(async () => {
+    const reg = await navigator.serviceWorker.getRegistration();
+    await reg.update();
+  });
+  await upgraded;
+  await page.reload({ waitUntil: "domcontentloaded", timeout: 5000 });
+  await page.waitForFunction(() => document.querySelectorAll(".seat").length >= 7, { timeout: 5000 });
+}
+
+try {
+  const viewports = [
+    ["390x844", 390, 844, true],
+    ["884x1104", 884, 1104, false],
+    ["1440x900", 1440, 900, false],
+  ];
+  for (const [label, width, height, mobile] of viewports) {
+    const page = await browser.newPage({
+      viewport: { width, height },
+      hasTouch: true,
+      isMobile: mobile,
+    });
+    try {
+      await assertPopulated(page, label);
+      console.log(`smoke ok; populated ${label}; About Close visible`);
+    } finally {
+      await page.close();
+    }
+  }
+  const upgradePage = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  try {
+    await assertUpgrade(upgradePage);
+    console.log(`smoke ok; ${OLD_CACHE} replaced by ${NEW_CACHE} without hanging`);
+  } finally {
+    await upgradePage.close();
+  }
 } finally {
   await browser.close();
   server.close();
