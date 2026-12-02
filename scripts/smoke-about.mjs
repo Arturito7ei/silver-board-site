@@ -46,7 +46,7 @@ const server = http.createServer((req, res) => {
 });
 
 const OLD_CACHE = "silver-board-shell-v3";
-const NEW_CACHE = "silver-board-shell-v6";
+const NEW_CACHE = "silver-board-shell-v7";
 const OLD_SW = `
 const CACHE = ${JSON.stringify(OLD_CACHE)};
 self.addEventListener("install", (event) => {
@@ -82,6 +82,32 @@ function bustOpacityScript() {
     mid: opacity("mid"),
     blink: opacity("blink"),
   };
+}
+
+async function assertDefaultTable(page, label) {
+  await page.waitForFunction(() => document.querySelectorAll("#seats .seat").length >= 7, { timeout: 8000 });
+  const got = await page.evaluate(() =>
+    [...document.querySelectorAll("#seats .seat")].map((el) => ({
+      key: el.dataset.key || "",
+      id: el.id,
+      name: el.querySelector(".nameplate b")?.textContent || "",
+      src: el.querySelector("img.base")?.getAttribute("src") || "",
+    })),
+  );
+  const keys = got.map((seat) => seat.key);
+  const expect = ["buffett", "suntzu", "bezos", "dalio", "jensen", "musk", "suntzu"];
+  if (keys.join(",") !== expect.join(",")) {
+    throw new Error(`${label}: default seats ${keys.join(",")} !== ${expect.join(",")}`);
+  }
+  const ids = got.map((seat) => seat.id);
+  if (new Set(ids).size !== ids.length) throw new Error(`${label}: duplicate DOM ids ${ids.join(",")}`);
+  const sun = got.filter((seat) => seat.key === "suntzu");
+  if (sun.length !== 2 || sun.some((seat) => !seat.src.includes("avatars/suntzu-base.webp"))) {
+    throw new Error(`${label}: Sun Tzu should sit twice with the same avatar: ${JSON.stringify(sun)}`);
+  }
+  for (const name of ["Warren Buffett", "Sun Tzu", "Jeff Bezos", "Ray Dalio", "Jensen Huang", "Elon Musk"]) {
+    if (!got.some((seat) => seat.name === name)) throw new Error(`${label}: missing name ${name}`);
+  }
 }
 
 async function assertIdleEyesOpen(page, label) {
@@ -187,6 +213,7 @@ async function assertPopulated(page, label) {
   if (Date.now() - started > 5000) throw new Error(`${label}: service worker activated too late`);
   await page.waitForFunction(() => document.querySelectorAll(".seat").length >= 7, { timeout: 5000 });
   await streamStarted;
+  await assertDefaultTable(page, label);
   await assertIdleEyesOpen(page, label);
   await playDemo(page);
   await assertSpeakingMouth(page, label);
