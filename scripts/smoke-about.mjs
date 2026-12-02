@@ -15,7 +15,11 @@ const types = {
   ".json": "application/json",
   ".webmanifest": "application/manifest+json",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
   ".webp": "image/webp",
+  ".mp4": "video/mp4",
+  ".webm": "video/webm",
   ".svg": "image/svg+xml",
 };
 
@@ -31,6 +35,11 @@ function localFile(urlPath) {
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, "http://127.0.0.1");
+  if (url.pathname === "/home") {
+    res.writeHead(301, { location: "/home/" });
+    res.end();
+    return;
+  }
   const rel = localFile(decodeURIComponent(url.pathname));
   const file = path.resolve(root, rel);
   if (!file.startsWith(root) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
@@ -46,7 +55,7 @@ const server = http.createServer((req, res) => {
 });
 
 const OLD_CACHE = "silver-board-shell-v3";
-const NEW_CACHE = "silver-board-shell-v8";
+const NEW_CACHE = "silver-board-shell-v9";
 const OLD_SW = `
 const CACHE = ${JSON.stringify(OLD_CACHE)};
 self.addEventListener("install", (event) => {
@@ -244,64 +253,140 @@ async function assertPopulated(page, label) {
   if (focusBack !== "aboutAdvisors") throw new Error(`${label}: focus did not return to the info button`);
 }
 
-async function assertPublicLanding(page, label) {
+async function assertPublicRoot(page, label) {
+  await page.goto(`http://public.test:${port}/`, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => document.querySelectorAll("#seats .seat").length >= 7, { timeout: 8000 });
+  if (await page.locator("#landing").count()) throw new Error(`${label}: root still has a landing overlay`);
+  if (await page.locator("#waitlistForm").count()) throw new Error(`${label}: root still has the waitlist form`);
+  const title = await page.title();
+  if (title !== "Silver Board · 7Ei") throw new Error(`${label}: root title is ${JSON.stringify(title)}`);
+  const join = page.locator("#topbarWaitlist");
+  const href = await join.getAttribute("href");
+  if (href !== "./home/") throw new Error(`${label}: join link is ${href}`);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
+  if (overflow) throw new Error(`${label}: root overflows sideways`);
+  await assertDefaultTable(page, label);
+  if (label.startsWith("390")) {
+    await page.waitForSelector(".seat.speaking", { state: "visible", timeout: 8000 });
+    await assertSpeakingMouth(page, label);
+  }
+}
+
+async function assertHome(page, label) {
   const leaked = [];
   page.on("request", (req) => {
-    const url = req.url();
-    if (req.method() !== "GET") leaked.push(`${req.method()} ${url}`);
-    if (/plausible|google-analytics|googletagmanager|gtag|segment\.com/i.test(url)) leaked.push(url);
+    if (req.method() !== "GET") leaked.push(`${req.method()} ${req.url()}`);
+    if (/plausible|google-analytics|googletagmanager|gtag|segment\.com/i.test(req.url())) leaked.push(req.url());
   });
-  await page.goto(`http://public.test:${port}/`, { waitUntil: "domcontentloaded" });
-  await page.waitForSelector("#landingTitle", { timeout: 5000 });
-  const landingText = await page.locator("#landing").innerText();
-  if (!landingText.includes("Join the waitlist") || !landingText.includes("Watch a demo sitting")) {
-    throw new Error(`${label}: landing is missing the calls to action`);
+  const response = await page.goto(`http://public.test:${port}/home`, { waitUntil: "domcontentloaded" });
+  if (!page.url().endsWith("/home/")) throw new Error(`${label}: /home did not redirect to /home/ (${page.url()})`);
+  if (response && response.status() >= 400) throw new Error(`${label}: home status ${response.status()}`);
+  await page.waitForSelector("#landingTitle");
+  const title = await page.title();
+  if (title !== "Silver Board - Your Dream Team in your pocket") throw new Error(`${label}: home title ${JSON.stringify(title)}`);
+  const text = await page.locator("#landing").innerText();
+  for (const needle of [
+    "Put one decision on the table.",
+    "This form is for the first beta batch of the demo (Tier 1, working name: Demo). There is no price. We will write when a beta seat opens.",
+    "You get one Signal (for example PROCEED WITH CONDITIONS). Advice only. You decide.",
+    "The demo and beta version. There is no price.",
+    "Planned. No price published.",
+    "Not available. It may come later.",
+    "Pricing is not public yet.",
+    "Human override is absolute.",
+    "Cite. Ledger. Distill. We use public or licensed sources only.",
+    "Watch the demo sitting",
+    "Sun Tzu · 1",
+    "Sun Tzu · 2",
+  ]) {
+    if (!text.includes(needle)) throw new Error(`${label}: home is missing ${JSON.stringify(needle)}`);
   }
-  if (!/frame/i.test(landingText) || !/field/i.test(landingText) || !/tensions/i.test(landingText) || !/ratify/i.test(landingText) || !/signal/i.test(landingText)) {
-    throw new Error(`${label}: landing is missing the five phases`);
+  const betaCopy = await page.locator("#beta").textContent();
+  if (!betaCopy.includes("[BATCH_SIZE]") || !betaCopy.includes("[START_DATE]") || !betaCopy.includes("No number is set.")) {
+    throw new Error(`${label}: beta placeholders are missing`);
   }
-  if (/\/silver-board|sessions\/|Precedence/.test(landingText)) {
-    throw new Error(`${label}: landing still shows developer copy`);
-  }
-  const hiddenBits = await page.evaluate(() => {
-    const visible = (id) => {
-      const el = document.getElementById(id);
-      if (!el) return false;
-      const style = getComputedStyle(el);
-      if (style.display === "none" || style.visibility === "hidden") return false;
-      const rect = el.getBoundingClientRect();
-      return rect.width > 0 && rect.height > 0;
-    };
-    return {
-      settings: visible("settingsBtn"),
-      apiKey: visible("settingsApiKey"),
-      knowledge: visible("knowledgePane"),
-      shell: visible("stage"),
-      landing: visible("landing"),
-      overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
-    };
-  });
-  if (!hiddenBits.landing || hiddenBits.shell || hiddenBits.settings || hiddenBits.apiKey || hiddenBits.knowledge) {
-    throw new Error(`${label}: public landing chrome is wrong: ${JSON.stringify(hiddenBits)}`);
-  }
-  if (hiddenBits.overflow) throw new Error(`${label}: landing overflows sideways`);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
+  if (overflow) throw new Error(`${label}: home overflows sideways`);
+  const demoHref = await page.locator("footer a").last().getAttribute("href");
+  if (demoHref !== "../") throw new Error(`${label}: demo link is ${demoHref}`);
+  await page.locator("[data-open=beta]").first().click();
+  await page.waitForSelector("#beta[open]");
+  await page.locator("#waitlistFirst").fill("Ada");
+  await page.locator("#waitlistLast").fill("Lovelace");
+  await page.locator("#waitlistMobile").fill("+41790000000");
   await page.locator("#waitlistEmail").fill("ada@example.com");
-  await page.locator("#waitlistName").fill("Ada");
+  await page.locator("#waitlistForm button[type=submit]").click();
+  const blocked = ((await page.locator("#waitlistError").textContent()) || "").trim();
+  if (!/tick the box to agree/i.test(blocked)) throw new Error(`${label}: beta consent was not required: ${blocked}`);
   await page.locator("#waitlistConsent").check();
   await page.locator("#waitlistForm button[type=submit]").click();
   const status = (await page.locator("#waitlistStatus").textContent()) || "";
   if (!/not open yet/i.test(status) || !/did not send/i.test(status)) {
-    throw new Error(`${label}: placeholder form did not explain that nothing was sent: ${status}`);
+    throw new Error(`${label}: beta form sent or hid the closed state: ${status}`);
   }
-  if (leaked.length) throw new Error(`${label}: tracking or form POST ran while unset: ${leaked.join(", ")}`);
-  await page.waitForFunction(() => document.querySelectorAll(".seat").length >= 7, { timeout: 8000 });
-  await page.locator("#watchDemo").click();
-  await page.waitForSelector("#landing", { state: "hidden", timeout: 5000 });
-  await page.waitForSelector(".seat.speaking", { state: "visible", timeout: 8000 });
-  const settingsAfter = await page.locator("#settingsBtn").isVisible();
-  if (settingsAfter) throw new Error(`${label}: settings stayed visible after the demo opened`);
-  await assertDefaultTable(page, `${label} demo`);
-  await assertSpeakingMouth(page, `${label} demo`);
+  await page.keyboard.press("Escape");
+  await page.waitForSelector("#beta", { state: "hidden" });
+  await page.locator(".tier [data-open=interest]").click();
+  await page.waitForSelector("#interest[open]");
+  const shape = await page.evaluate(() => {
+    const box = document.getElementById("interest").getBoundingClientRect();
+    const shown = [...document.querySelectorAll("#interestForm input, #interestForm select")]
+      .filter((el) => !el.closest(".hp"))
+      .map((el) => `${el.name}:${el.type}:${el.required}`)
+      .join(",");
+    return {
+      shown,
+      top: box.top,
+      bottom: box.bottom,
+      width: box.width,
+      innerWidth: window.innerWidth,
+      innerHeight: window.innerHeight,
+      overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+      type: document.getElementById("interestType").value,
+    };
+  });
+  if (!shape.shown.includes("interest_type:select-one:true") || !shape.shown.includes("consent:checkbox:true")) {
+    throw new Error(`${label}: interest fields changed: ${shape.shown}`);
+  }
+  if (shape.type) throw new Error(`${label}: Full Board preselected an interest type (${shape.type})`);
+  if (shape.overflow) throw new Error(`${label}: open interest form overflows sideways`);
+  if (shape.innerWidth < 700) {
+    if (shape.bottom < shape.innerHeight - 8 || shape.width < shape.innerWidth - 2) {
+      throw new Error(`${label}: interest form should be a bottom sheet: ${JSON.stringify(shape)}`);
+    }
+  } else if (shape.top < 24) {
+    throw new Error(`${label}: interest form should be a centered modal: ${JSON.stringify(shape)}`);
+  }
+  await page.locator("#interestFirst").fill("Ada");
+  await page.locator("#interestLast").fill("Lovelace");
+  await page.locator("#interestMobile").fill("+41790000000");
+  await page.locator("#interestEmail").fill("ada@example.com");
+  await page.locator("#interestType").selectOption("partnership");
+  await page.locator("#interestConsent").check();
+  await page.locator("#interestForm button[type=submit]").click();
+  const interestStatus = (await page.locator("#interestStatus").textContent()) || "";
+  if (!/not open yet/i.test(interestStatus) || !/did not send/i.test(interestStatus)) {
+    throw new Error(`${label}: interest form sent or hid the closed state: ${interestStatus}`);
+  }
+  if (leaked.length) throw new Error(`${label}: home sent a request while unset: ${leaked.join(", ")}`);
+  await page.keyboard.press("Escape");
+  const focus = await page.evaluate(() => document.activeElement?.getAttribute("data-open"));
+  if (focus !== "interest") throw new Error(`${label}: Esc did not return focus to the tier interest button (${focus})`);
+}
+
+async function assertHomeStill(page) {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(`http://public.test:${port}/home/`, { waitUntil: "domcontentloaded" });
+  await page.waitForSelector(".demo-fallback");
+  const reduced = await page.evaluate(() => ({
+    video: getComputedStyle(document.querySelector(".demo-video")).display,
+    fallback: getComputedStyle(document.querySelector(".demo-fallback")).display,
+    paused: document.querySelector(".demo-video").paused,
+    overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+  }));
+  if (reduced.video !== "none" || reduced.fallback === "none" || !reduced.paused || reduced.overflow) {
+    throw new Error(`home reduced motion should show the still: ${JSON.stringify(reduced)}`);
+  }
 }
 
 async function assertUpgrade(page) {
@@ -370,7 +455,8 @@ try {
   }
   const publicViews = [
     ["390x844 public", 390, 844, true],
-    ["884x1104 public", 884, 1104, false],
+    ["430x932 public", 430, 932, true],
+    ["900x1100 public", 900, 1100, false],
     ["1440x900 public", 1440, 900, false],
   ];
   for (const [label, width, height, mobile] of publicViews) {
@@ -380,11 +466,29 @@ try {
       isMobile: mobile,
     });
     try {
-      await assertPublicLanding(page, label);
-      console.log(`smoke ok; public landing ${label}`);
+      await assertPublicRoot(page, label);
+      console.log(`smoke ok; public root ${label}`);
+      await assertHome(page, label);
+      console.log(`smoke ok; home ${label}`);
     } finally {
       await page.close();
     }
+  }
+  const homeStill = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  try {
+    await assertHomeStill(homeStill);
+    await homeStill.goto(`${origin}/terms.html`, { waitUntil: "domcontentloaded" });
+    const terms = await homeStill.locator("body").innerText();
+    if (!terms.includes("Privacy notice") || !terms.includes("[OPERATOR_NAME]")) {
+      throw new Error("terms page is missing its notice");
+    }
+    const back = await homeStill.locator("footer a[href='index.html']").getAttribute("href");
+    if (back !== "index.html") throw new Error("terms page does not link back to the demo");
+    const termsOverflow = await homeStill.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
+    if (termsOverflow) throw new Error("terms page overflows sideways");
+    console.log("smoke ok; home reduced-motion still and terms link home");
+  } finally {
+    await homeStill.close();
   }
   const upgradePage = await browser.newPage({ viewport: { width: 390, height: 844 } });
   try {

@@ -1,16 +1,22 @@
 /* Static shell for GitHub Pages. Paths are relative to this file so a project
    subpath (…/silver-board-site/) works without a root-absolute URL.
    Shell files are network-first so an installed PWA leaves an old cache. */
-const CACHE = "silver-board-shell-v8";
+const CACHE = "silver-board-shell-v9";
 const SHELL = [
   "./",
   "./index.html",
+  "./home/index.html",
+  "./terms.html",
   "./styles.css",
   "./app.js",
   "./site-config.js",
   "./landing.js",
   "./manifest.webmanifest",
   "./table-totem.png",
+  "./media/demo-loop.mp4",
+  "./media/demo-loop.webm",
+  "./media/demo-poster.jpg",
+  "./media/demo-fallback.webp",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./icons/icon-maskable-192.png",
@@ -18,7 +24,7 @@ const SHELL = [
   "./icons/apple-touch-icon.png",
 ].map((path) => new URL(path, self.location).href);
 
-const STATIC_EXT = /\.(?:html|css|js|webmanifest|png|jpe?g|webp|gif|svg|ico|json|txt|woff2?)$/i;
+const STATIC_EXT = /\.(?:html|css|js|webmanifest|png|jpe?g|webp|gif|svg|ico|json|txt|woff2?|mp4|webm)$/i;
 const SHELL_EXT = /\.(?:html|css|js)$/i;
 
 self.addEventListener("install", (event) => {
@@ -46,8 +52,13 @@ function isShellRequest(url, request) {
   return SHELL_EXT.test(url.pathname);
 }
 
+function isBareHome(url) {
+  const bare = new URL("./home", self.location);
+  return url.pathname === bare.pathname;
+}
+
 async function putCache(request, response) {
-  if (!response || !response.ok || response.type !== "basic") return;
+  if (!response || !response.ok || response.type !== "basic" || response.redirected) return;
   try {
     const cache = await caches.open(CACHE);
     await cache.put(request, response.clone());
@@ -66,6 +77,12 @@ async function networkFirst(request) {
     const cached = await cache.match(request);
     if (cached) return cached;
     if (request.mode === "navigate") {
+      const url = new URL(request.url);
+      const homeSlash = new URL("./home/", self.location).pathname;
+      if (url.pathname === homeSlash || isBareHome(url)) {
+        const home = await cache.match("./home/index.html", { ignoreSearch: true });
+        if (home) return home;
+      }
       const fallback = await cache.match("./index.html", { ignoreSearch: true });
       if (fallback) return fallback;
     }
@@ -89,6 +106,10 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   const scopePath = new URL("./", self.location).pathname;
   if (!url.pathname.startsWith(scopePath)) return;
+  if (request.mode === "navigate" && isBareHome(url)) {
+    event.respondWith(Response.redirect(new URL("./home/", self.location).href, 301));
+    return;
+  }
   if (!isStaticAsset(url, request)) return;
   event.respondWith(isShellRequest(url, request) ? networkFirst(request) : cacheFirst(request));
 });
