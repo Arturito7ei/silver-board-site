@@ -1,5 +1,5 @@
-/* Public landing: waitlist form and cookieless analytics slot.
-   The room (app.js) calls bindPublicLanding on the static host only. */
+/* /home/ landing: waitlist form, interest form, and a cookieless analytics slot.
+   This file initialises itself. The demo at the site root does not load it. */
 function formEndpoint(value) {
   const endpoint = String(value || "").trim();
   if (!endpoint || /REPLACE_ME/i.test(endpoint)) return "";
@@ -37,90 +37,231 @@ function trackLanding(name) {
   if (typeof window.plausible === "function") window.plausible(name);
 }
 
-function setWaitlistStatus(text) {
-  const status = document.getElementById("waitlistStatus");
-  if (status) status.textContent = text;
+const WAITLIST_FIELDS = ["first_name", "last_name", "mobile", "email", "consent"];
+const INTEREST_FIELDS = ["first_name", "last_name", "mobile", "email", "interest_type", "consent"];
+const WAITLIST_CONSENT_ERROR = "Tick the box to agree before joining. We will not add you to the waitlist without that consent.";
+const INTEREST_CONSENT_ERROR = "Tick the box to agree before sending. We will not send your details without that consent.";
+const WAITLIST_CLOSED = "The waitlist is not open yet. We did not send your details.";
+const INTEREST_CLOSED = "The interest form is not open yet. We did not send your details.";
+
+let sheetOpener = null;
+
+function setFormText(id, text) {
+  const node = document.getElementById(id);
+  if (node) node.textContent = text || "";
 }
 
-function waitlistBody(form) {
+function consentBox(form) {
+  return form.querySelector("[name=consent]");
+}
+
+function consentIsChecked(form, message) {
+  const box = consentBox(form);
+  if (!box) return false;
+  if (box.checked) {
+    box.setCustomValidity("");
+    return true;
+  }
+  box.setCustomValidity(message);
+  return false;
+}
+
+function formPayload(form, fields) {
   const data = new FormData(form);
-  data.delete("company_website");
+  const body = new FormData();
+  for (const key of fields) {
+    const value = data.get(key);
+    body.append(key, value == null ? "" : String(value).trim());
+  }
+  return body;
+}
+
+function payloadText(form, fields) {
   const lines = [];
-  for (const [key, value] of data.entries()) {
-    lines.push(`${key}: ${String(value).trim()}`);
+  for (const [key, value] of formPayload(form, fields).entries()) {
+    lines.push(`${key}: ${value}`);
   }
   return lines.join("\n");
 }
 
-async function submitWaitlist(form, endpoint) {
+async function submitNamedForm(form, endpoint, fields, copy) {
   if (!endpoint) {
-    setWaitlistStatus("The waitlist is not open yet. We did not send your details.");
+    setFormText(copy.statusId, copy.closed);
     return;
   }
   if (endpoint.startsWith("mailto:")) {
     const join = endpoint.includes("?") ? "&" : "?";
-    const href = `${endpoint}${join}subject=${encodeURIComponent("Silver Board waitlist")}&body=${encodeURIComponent(waitlistBody(form))}`;
+    const href = `${endpoint}${join}subject=${encodeURIComponent(copy.subject)}&body=${encodeURIComponent(payloadText(form, fields))}`;
     window.location.href = href;
-    setWaitlistStatus("Your email app is open. Send the message to join the list.");
+    setFormText(copy.statusId, copy.mailto);
     return;
   }
-  const body = new FormData(form);
-  body.delete("company_website");
   const response = await fetch(endpoint, {
     method: "POST",
-    body,
+    body: formPayload(form, fields),
     headers: { Accept: "application/json" },
     mode: "cors",
     credentials: "omit",
   });
   if (!response.ok) throw new Error(String(response.status));
   form.reset();
-  setWaitlistStatus("You are on the list. We will email you when a seat opens.");
+  setFormText(copy.statusId, copy.success);
+}
+
+function bindNamedForm(form, endpoint, fields, copy) {
+  if (!form) return;
+  form.noValidate = true;
+  if (endpoint) form.action = endpoint;
+  const consent = consentBox(form);
+  if (consent) {
+    consent.addEventListener("change", () => {
+      if (consent.checked) {
+        consent.setCustomValidity("");
+        setFormText(copy.errorId, "");
+        consent.setAttribute("aria-invalid", "false");
+      }
+    });
+  }
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const honey = form.querySelector("[name=company_website]");
+    if (honey && String(honey.value || "").trim()) {
+      setFormText(copy.errorId, "");
+      if (consent) consent.setAttribute("aria-invalid", "false");
+      setFormText(copy.statusId, endpoint ? copy.success : copy.closed);
+      form.reset();
+      return;
+    }
+    const agreed = consentIsChecked(form, copy.consentError);
+    setFormText(copy.errorId, agreed ? "" : copy.consentError);
+    if (consent) consent.setAttribute("aria-invalid", agreed ? "false" : "true");
+    if (!agreed) {
+      if (consent) consent.focus();
+      return;
+    }
+    if (!form.reportValidity()) return;
+    trackLanding(copy.eventName);
+    const button = form.querySelector("[type=submit]");
+    if (button) button.disabled = true;
+    submitNamedForm(form, endpoint, fields, copy)
+      .catch(() => {
+        setFormText(copy.statusId, "We could not send the form. Try again later.");
+      })
+      .finally(() => {
+        if (button) button.disabled = false;
+      });
+  });
+}
+
+function closeOpenSheets() {
+  document.querySelectorAll("dialog.sheet[open]").forEach((dialog) => dialog.close());
+}
+
+function openSheet(id, opener) {
+  const dialog = document.getElementById(id);
+  if (!dialog || typeof dialog.showModal !== "function" || dialog.open) return;
+  closeOpenSheets();
+  sheetOpener = opener || null;
+  dialog.showModal();
+  document.body.classList.add("form-open");
+}
+
+function bindSheets() {
+  document.querySelectorAll("[data-open]").forEach((button) => {
+    button.addEventListener("click", () => {
+      openSheet(button.getAttribute("data-open"), button);
+      const preset = button.getAttribute("data-interest");
+      if (!preset) return;
+      const select = document.querySelector("#interestForm [name=interest_type]");
+      if (select && [...select.options].some((option) => option.value === preset)) select.value = preset;
+    });
+  });
+  document.querySelectorAll("dialog.sheet").forEach((dialog) => {
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+    dialog.addEventListener("close", () => {
+      if (!document.querySelector("dialog.sheet[open]")) document.body.classList.remove("form-open");
+      const opener = sheetOpener;
+      sheetOpener = null;
+      if (opener && typeof opener.focus === "function") opener.focus();
+    });
+    dialog.querySelectorAll("[data-close]").forEach((button) => {
+      button.addEventListener("click", () => dialog.close());
+    });
+  });
+  const which = new URLSearchParams(location.search).get("form");
+  if (which === "interest" || which === "beta") {
+    openSheet(which, document.querySelector(`[data-open="${which}"]`));
+  }
+}
+
+function bindDemoMotion() {
+  const video = document.querySelector(".demo-video");
+  if (!video) return;
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const apply = () => {
+    if (reduce.matches) {
+      video.pause();
+      video.autoplay = false;
+      return;
+    }
+    const play = video.play();
+    if (play && typeof play.catch === "function") play.catch(() => {});
+  };
+  apply();
+  if (typeof reduce.addEventListener === "function") reduce.addEventListener("change", apply);
+}
+
+function applyLandingFlags(cfg) {
+  if (cfg.SHOW_MASTERCLASS === false) {
+    const tier = document.getElementById("tierMasterclass");
+    if (tier) tier.hidden = true;
+  }
 }
 
 function bindPublicLanding(hooks) {
   const cfg = window.SILVER_BOARD || {};
   mountAnalytics(cfg);
-  const form = document.getElementById("waitlistForm");
-  const endpoint = formEndpoint(cfg.FORM_ENDPOINT);
-  if (form) {
-    if (endpoint) form.action = endpoint;
-    form.addEventListener("submit", (event) => {
-      event.preventDefault();
-      const honey = form.querySelector("[name=company_website]");
-      if (honey && String(honey.value || "").trim()) {
-        setWaitlistStatus(
-          endpoint
-            ? "You are on the list. We will email you when a seat opens."
-            : "The waitlist is not open yet. We did not send your details.",
-        );
-        form.reset();
-        return;
-      }
-      if (!form.reportValidity()) return;
-      trackLanding("waitlist_submit");
-      const button = form.querySelector("[type=submit]");
-      if (button) button.disabled = true;
-      submitWaitlist(form, endpoint)
-        .catch(() => {
-          setWaitlistStatus("We could not send the form. Try again later.");
-        })
-        .finally(() => {
-          if (button) button.disabled = false;
-        });
-    });
-  }
+  applyLandingFlags(cfg);
+  bindSheets();
+  bindDemoMotion();
+  bindNamedForm(document.getElementById("waitlistForm"), formEndpoint(cfg.FORM_ENDPOINT), WAITLIST_FIELDS, {
+    statusId: "waitlistStatus",
+    errorId: "waitlistError",
+    consentError: WAITLIST_CONSENT_ERROR,
+    closed: WAITLIST_CLOSED,
+    success: "You are on the list. We will contact you when a seat opens.",
+    mailto: "Your email app is open. Send the message to join the list.",
+    subject: "Silver Board waitlist",
+    eventName: "waitlist_submit",
+  });
+  bindNamedForm(document.getElementById("interestForm"), formEndpoint(cfg.INTEREST_FORM_ENDPOINT), INTEREST_FIELDS, {
+    statusId: "interestStatus",
+    errorId: "interestError",
+    consentError: INTEREST_CONSENT_ERROR,
+    closed: INTEREST_CLOSED,
+    success: "We have your interest. We will contact you about that only.",
+    mailto: "Your email app is open. Send the message to share your interest.",
+    subject: "Silver Board interest",
+    eventName: "interest_submit",
+  });
   const watch = document.getElementById("watchDemo");
   if (watch) {
     watch.addEventListener("click", () => {
+      closeOpenSheets();
       trackLanding("demo_click");
       if (hooks && typeof hooks.onDemo === "function") hooks.onDemo();
     });
   }
   const back = document.getElementById("topbarWaitlist");
-  if (back) {
+  if (back && back.tagName !== "A") {
     back.addEventListener("click", () => {
       if (hooks && typeof hooks.onShowLanding === "function") hooks.onShowLanding({ focus: true });
     });
   }
+}
+
+if (document.getElementById("waitlistForm") || document.getElementById("interestForm")) {
+  bindPublicLanding();
 }
