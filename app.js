@@ -107,6 +107,20 @@ function tableOrder(keys) {
   return [...rest.slice(0, mid), chair, ...rest.slice(mid)];
 }
 
+/** Same advisor may sit twice. DOM ids stay unique; avatars still use the advisor key. */
+function seatIdentity(keys) {
+  return keys.map((key, index) => {
+    const nth = keys.slice(0, index + 1).filter((k) => k === key).length;
+    const dup = keys.filter((k) => k === key).length > 1;
+    return { key, id: dup ? `${key}-${nth}` : key };
+  });
+}
+
+function seatsByKey(key) {
+  const safe = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(key) : String(key).replace(/"/g, "");
+  return [...document.querySelectorAll(`.seat[data-key="${safe}"]`)];
+}
+
 function bustHtml(s) {
   const imgs = SHAPES.map((sh) => `<img class="${sh}" src="${esc(avatarUrl(s.key, sh))}" alt="" draggable="false">`).join("");
   return `<div class="think" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -196,19 +210,21 @@ function renderSeats(keys) {
   state.tableSeats = [...table];
   // Show full table (Active + Muted); mute is chrome + runtime, not remove-from-stage
   state.seats = tableOrder(table);
+  state.seatRows = seatIdentity(state.seats);
   const box = $("seats");
   const plates = $("plates");
   box.innerHTML = "";
   plates.innerHTML = "";
-  state.seats.forEach((key) => {
+  state.seatRows.forEach(({ key, id }) => {
     const s = state.byKey[key] || { key, short: key, initials: "?", color: "#c5cdd8", name: key };
     const chair = key === state.chairKey;
     const muted = isMuted(key);
     const speaking = state.speaking === key;
     const el = document.createElement("div");
     el.className = `seat${chair ? " chair-seat" : ""}${muted ? " muted-seat" : ""}${speaking ? " speaking" : ""}`;
-    el.id = `seat-${key}`;
+    el.id = `seat-${id}`;
     el.dataset.key = key;
+    el.dataset.seat = id;
     el.tabIndex = 0;
     el.setAttribute("role", "button");
     el.setAttribute(
@@ -219,8 +235,9 @@ function renderSeats(keys) {
     box.appendChild(el);
     const pl = document.createElement("div");
     pl.className = `nameplate${chair ? " chair" : ""}${muted ? " muted-seat" : ""}${speaking ? " speaking" : ""}`;
-    pl.id = `plate-${key}`;
+    pl.id = `plate-${id}`;
     pl.dataset.key = key;
+    pl.dataset.seat = id;
     const plateBits = [muted ? "Muted" : "Active"];
     if (chair) plateBits.push("Chair");
     if (s.pillar || s.archetype) plateBits.push(s.pillar || s.archetype);
@@ -263,19 +280,20 @@ function applyMuteChrome() {
     renderSeats(state.tableSeats?.length ? state.tableSeats : state.defaultSeats);
     return;
   }
-  for (const key of state.seats) {
+  const seen = new Set();
+  for (const seat of document.querySelectorAll(".seat")) {
+    const key = seat.dataset.key;
+    if (!key || seen.has(seat.id)) continue;
+    seen.add(seat.id);
     const muted = isMuted(key);
     const s = state.byKey[key] || { key, name: key };
     const chair = key === state.chairKey;
-    const seat = $(`seat-${key}`);
-    if (seat) {
-      seat.classList.toggle("muted-seat", muted);
-      seat.setAttribute(
-        "aria-label",
-        `${displayName(s, key)}, ${muted ? "Muted" : "Active"}${chair ? ", Chair" : ""}${s.pillar ? `, ${s.pillar}` : ""}. Open card.`,
-      );
-    }
-    const plate = $(`plate-${key}`);
+    seat.classList.toggle("muted-seat", muted);
+    seat.setAttribute(
+      "aria-label",
+      `${displayName(s, key)}, ${muted ? "Muted" : "Active"}${chair ? ", Chair" : ""}${s.pillar ? `, ${s.pillar}` : ""}. Open card.`,
+    );
+    const plate = seat.querySelector(".nameplate");
     if (!plate) continue;
     plate.classList.toggle("muted-seat", muted);
     const plateBits = [muted ? "Muted" : "Active"];
@@ -385,20 +403,12 @@ function layoutStage() {
       node.style.width = "";
       node.style.transform = "";
     }
-    for (const key of state.seats) {
-      const el = $(`seat-${key}`);
-      if (el) {
-        el.style.left = "";
-        el.style.top = "";
-        el.style.width = "";
-        el.style.height = "";
-        el.style.zIndex = "";
-      }
-      const pl = $(`plate-${key}`);
-      if (pl) {
-        pl.style.left = "";
-        pl.style.top = "";
-      }
+    for (const el of stage.querySelectorAll(".seat")) {
+      el.style.left = "";
+      el.style.top = "";
+      el.style.width = "";
+      el.style.height = "";
+      el.style.zIndex = "";
     }
     return;
   }
@@ -425,13 +435,16 @@ function layoutStage() {
     });
   }
   const edge = (x) => cy - ry * Math.sqrt(Math.max(0, 1 - ((x - cx) / rx) ** 2));
-  const n = state.seats.length;
-  state.seats.forEach((key, i) => {
+  const rows = state.seatRows?.length ? state.seatRows : state.seats.map((key) => ({ key, id: key }));
+  const n = rows.length;
+  state.geo = {};
+  const geoSeen = new Set();
+  rows.forEach((row, i) => {
     const x = W * (0.1 + (0.8 * i) / Math.max(n - 1, 1));
     const d = ((x - cx) / rx) ** 2;
     const size = H * (0.36 + 0.07 * d);
     const bottom = edge(x) + size * 0.2;
-    const el = $(`seat-${key}`);
+    const el = document.getElementById(`seat-${row.id}`);
     if (!el) return;
     Object.assign(el.style, {
       left: `${x - size / 2}px`,
@@ -440,12 +453,12 @@ function layoutStage() {
       height: `${size}px`,
       zIndex: 10 + Math.round(d * 10),
     });
-    const pl = $(`plate-${key}`);
-    if (pl) {
-      pl.style.left = "";
-      pl.style.top = "";
+    const spotAt = { x, head: bottom - size * 0.72, size };
+    state.geo[row.id] = spotAt;
+    if (!geoSeen.has(row.key)) {
+      state.geo[row.key] = spotAt;
+      geoSeen.add(row.key);
     }
-    state.geo[key] = { x, head: bottom - size * 0.72, size };
   });
   const c = $("center");
   if (c) {
@@ -543,9 +556,12 @@ function startMouth(bust) {
         if (!fallback) return;
         shape = fallback;
       }
-      bust.dataset.shape = shape;
       const rate = Math.max(0.5, Number(state.speed) || 1);
-      bust.style.setProperty("--talk-rate", String(rate));
+      const mates = document.querySelectorAll(".seat.speaking .bust");
+      for (const mate of mates.length ? mates : [bust]) {
+        mate.dataset.shape = shape;
+        mate.style.setProperty("--talk-rate", String(rate));
+      }
       nextAt = now + mouthHold(shape, rate);
       step += 1;
     };
@@ -609,7 +625,7 @@ function bindMotionPreference() {
       return;
     }
     startIdleBlinks();
-    if (state.speaking) startMouth(document.querySelector(`#seat-${state.speaking} .bust`));
+    if (state.speaking) startMouth(document.querySelector(".seat.speaking .bust"));
   };
   mq.addEventListener?.("change", apply);
   apply();
@@ -621,13 +637,16 @@ function markSpeaking(seat) {
   for (const el of document.querySelectorAll(".seat")) el.classList.toggle("speaking", el.dataset.key === seat);
   for (const el of document.querySelectorAll(".nameplate")) el.classList.toggle("speaking", el.dataset.key === seat);
   moveSpot(seat);
+  const copies = seatsByKey(seat);
   if ($("stage")?.classList.contains("roster-carousel")) {
-    document.getElementById(`seat-${seat}`)?.scrollIntoView({ inline: "center", block: "nearest" });
+    copies[0]?.scrollIntoView({ inline: "center", block: "nearest" });
   }
-  const bust = document.querySelector(`#seat-${seat} .bust`);
-  if (bust) bust.dataset.blinking = "";
+  for (const copy of copies) {
+    const node = copy.querySelector(".bust");
+    if (node) node.dataset.blinking = "";
+  }
   stopTalk();
-  if (!isMuted(seat)) startMouth(bust);
+  if (!isMuted(seat)) startMouth(copies[0]?.querySelector(".bust"));
 }
 
 function setStep(step, label) {
@@ -1268,7 +1287,7 @@ function fillCompose() {
   grid.innerHTML = `<label>Chair <select id="slot-chair">${advisorOptions(chair)}</select></label>` +
     arch
       .map((a, i) => {
-        const current = seated.find((k) => state.byKey[k]?.archetype === a.id) || seated[i] || seated[0];
+        const current = seated[i] || "";
         return `<label>${esc(a.name)} <select data-arch="${esc(a.id)}">${advisorOptions(current)}</select></label>`;
       })
       .join("");
@@ -1554,7 +1573,7 @@ async function linkSettingsRoot(source) {
 async function saveTable() {
   const chair = $("slot-chair").value;
   const picks = [...document.querySelectorAll("#composeGrid select[data-arch]")].map((s) => s.value);
-  const defaultSeats = [...new Set(picks.filter((k) => k !== chair))];
+  const defaultSeats = picks.filter((k) => k && k !== chair);
   $("saveMsg").hidden = false;
   try {
     if (STATIC || !state.writable) {
