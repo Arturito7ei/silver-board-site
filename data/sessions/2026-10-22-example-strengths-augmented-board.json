@@ -25,47 +25,51 @@
         }
       ],
       "assumptions": [
-        "Default Dalio chair + Buffett, Sun Tzu, Bezos, Jensen Huang, Musk, and Sun Tzu again (assumed)",
+        "Default Dalio chair + Musk, Bezos, Buffett, Sun Tzu, Tesla, and Marcus Aurelius (assumed)",
         "Options are use-modes for the room, not venture go/no-go (assumed)",
         "Simulated advisors; human override absolute (assumed)"
       ],
       "weights": {
+        "musk": {
+          "weight": 2,
+          "reason": "Recorded line in this replay"
+        },
+        "bezos": {
+          "weight": 3,
+          "reason": "Recorded line in this replay"
+        },
         "buffett": {
           "weight": 1,
           "reason": "Seated on this table; this replay has no recorded line"
         },
         "suntzu": {
           "weight": 2,
-          "reason": "Recorded line; seated in two archetype slots"
-        },
-        "bezos": {
-          "weight": 3,
           "reason": "Recorded line in this replay"
         },
-        "jensen": {
+        "tesla": {
           "weight": 1,
           "reason": "Seated on this table; this replay has no recorded line"
         },
-        "musk": {
-          "weight": 2,
-          "reason": "Recorded line in this replay"
+        "aurelius": {
+          "weight": 1,
+          "reason": "Seated on this table; this replay has no recorded line"
         }
       },
       "seats": [
+        "musk",
+        "bezos",
         "buffett",
         "suntzu",
-        "bezos",
-        "jensen",
-        "musk",
-        "suntzu"
+        "tesla",
+        "aurelius"
       ],
       "tableSeats": [
+        "musk",
+        "bezos",
         "buffett",
         "suntzu",
-        "bezos",
-        "jensen",
-        "musk",
-        "suntzu"
+        "tesla",
+        "aurelius"
       ],
       "mutedSeats": [],
       "chair": "dalio",
@@ -182,7 +186,7 @@
         }
       ],
       "unanimous": false,
-      "note": "Field leans A for launch. Buffett and Jensen Huang are seated; this replay has no recorded line for them."
+      "note": "Field leans A for launch. Buffett, Nikola Tesla, and Marcus Aurelius are seated; this replay has no recorded line for them."
     },
     {
       "type": "phase",

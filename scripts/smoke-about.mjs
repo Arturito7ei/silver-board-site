@@ -55,7 +55,7 @@ const server = http.createServer((req, res) => {
 });
 
 const OLD_CACHE = "silver-board-shell-v3";
-const NEW_CACHE = "silver-board-shell-v9";
+const NEW_CACHE = "silver-board-shell-v10";
 const OLD_SW = `
 const CACHE = ${JSON.stringify(OLD_CACHE)};
 self.addEventListener("install", (event) => {
@@ -104,17 +104,17 @@ async function assertDefaultTable(page, label) {
     })),
   );
   const keys = got.map((seat) => seat.key);
-  const expect = ["buffett", "suntzu", "bezos", "dalio", "jensen", "musk", "suntzu"];
+  const expect = ["musk", "bezos", "buffett", "dalio", "suntzu", "tesla", "aurelius"];
   if (keys.join(",") !== expect.join(",")) {
     throw new Error(`${label}: default seats ${keys.join(",")} !== ${expect.join(",")}`);
   }
   const ids = got.map((seat) => seat.id);
   if (new Set(ids).size !== ids.length) throw new Error(`${label}: duplicate DOM ids ${ids.join(",")}`);
   const sun = got.filter((seat) => seat.key === "suntzu");
-  if (sun.length !== 2 || sun.some((seat) => !seat.src.includes("avatars/suntzu-base.webp"))) {
-    throw new Error(`${label}: Sun Tzu should sit twice with the same avatar: ${JSON.stringify(sun)}`);
+  if (sun.length !== 1 || !sun[0].src.includes("avatars/suntzu-base.webp")) {
+    throw new Error(`${label}: Sun Tzu should sit once with the suntzu avatar: ${JSON.stringify(sun)}`);
   }
-  for (const name of ["Warren Buffett", "Sun Tzu", "Jeff Bezos", "Ray Dalio", "Jensen Huang", "Elon Musk"]) {
+  for (const name of ["Elon Musk", "Jeff Bezos", "Warren Buffett", "Ray Dalio", "Sun Tzu", "Nikola Tesla", "Marcus Aurelius"]) {
     if (!got.some((seat) => seat.name === name)) throw new Error(`${label}: missing name ${name}`);
   }
 }
@@ -296,8 +296,10 @@ async function assertHome(page, label) {
     "Human override is absolute.",
     "Cite. Ledger. Distill. We use public or licensed sources only.",
     "Watch the demo sitting",
-    "Sun Tzu · 1",
-    "Sun Tzu · 2",
+    "Sun Tzu",
+    "Nikola Tesla",
+    "Marcus Aurelius",
+    "Elon Musk",
   ]) {
     if (!text.includes(needle)) throw new Error(`${label}: home is missing ${JSON.stringify(needle)}`);
   }
