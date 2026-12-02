@@ -96,6 +96,38 @@ for (const [rel, from] of refs) {
   if (!isFile(rel)) errors.push(`${rel} (referenced from ${from}) does not exist`);
 }
 
+for (const rel of ["robots.txt", "sitemap.xml", "og.png", "site-config.js", "landing.js"]) {
+  if (!isFile(rel)) errors.push(`${rel} is missing`);
+}
+if (isFile("robots.txt") && !read("robots.txt").includes("https://arturito7ei.github.io/silver-board-site/sitemap.xml")) {
+  errors.push("robots.txt must point at the /silver-board-site/ sitemap");
+}
+if (isFile("sitemap.xml")) {
+  const sitemap = read("sitemap.xml");
+  if (!sitemap.includes("<loc>https://arturito7ei.github.io/silver-board-site/</loc>")) {
+    errors.push("sitemap.xml loc must be the /silver-board-site/ page");
+  }
+}
+const page = read("index.html");
+for (const needle of [
+  'name="description"',
+  'rel="canonical"',
+  'property="og:image"',
+  'name="twitter:card"',
+  'id="watchDemo"',
+  'id="waitlistForm"',
+  'name="company_website"',
+]) {
+  if (!page.includes(needle)) errors.push(`index.html is missing ${needle}`);
+}
+if (isFile("site-config.js")) {
+  const cfg = read("site-config.js");
+  if (!/FORM_ENDPOINT\s*=/.test(cfg)) errors.push("site-config.js is missing FORM_ENDPOINT");
+  if (!/ANALYTICS_SRC\s*=/.test(cfg) || !/ANALYTICS_DOMAIN\s*=/.test(cfg)) {
+    errors.push("site-config.js is missing the analytics constants");
+  }
+}
+
 if (errors.length) {
   for (const err of errors) console.error(err);
   process.exit(1);

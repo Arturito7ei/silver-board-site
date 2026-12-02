@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://arturito7ei.github.io/silver-board-site/sitemap.xml
