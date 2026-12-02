@@ -533,6 +533,8 @@ button.opt.selected, button.opt[aria-pressed="true"] {
   object-fit: contain; object-position: 50% 100%;
   opacity: 0; pointer-events: none; user-select: none;
 }
+/* One viseme at a time. Blink is last in the stack, so a blanket opacity
+   on every frame paints closed eyes over the mouth. */
 .seat .bust.has-art img.base { opacity: 1; }
 .seat .bust.has-art[data-shape="open"] img.open,
 .seat .bust.has-art[data-shape="mid"] img.mid,
@@ -540,6 +542,20 @@ button.opt.selected, button.opt[aria-pressed="true"] {
 .seat .bust.has-art[data-shape="open"] img.base,
 .seat .bust.has-art[data-shape="mid"] img.base,
 .seat .bust.has-art[data-shape="blink"] img.base { opacity: 0; }
+.stage.roster .bust.has-art img.base,
+.stage.roster .bust.has-art img.open,
+.stage.roster .bust.has-art img.mid,
+.stage.roster .bust.has-art img.blink { opacity: 0; }
+.stage.roster .bust.has-art[data-shape="base"] img.base,
+.stage.roster .bust.has-art[data-shape="open"] img.open,
+.stage.roster .bust.has-art[data-shape="mid"] img.mid,
+.stage.roster .bust.has-art[data-shape="blink"] img.blink { opacity: 1; }
+.seat.speaking .bust.has-art img.open,
+.seat.speaking .bust.has-art img.mid,
+.seat.speaking .bust.has-art img.base {
+  transition: opacity 45ms linear;
+}
+.seat .bust.has-art img.blink { transition: none; }
 .bust-fallback {
   position: absolute; inset: 8% 18% 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
 }
@@ -572,13 +588,16 @@ button.opt.selected, button.opt[aria-pressed="true"] {
 .stage.live .seat.muted-seat,
 .stage.live .seat.muted-seat.speaking { filter: grayscale(0.9) brightness(0.5); opacity: 0.38; }
 .stage.live .seat.addressed { filter: brightness(0.9); }
-.seat.speaking .bust { animation: talk 1.6s ease-in-out infinite; }
+.seat.speaking .bust {
+  animation: talk calc(1.8s / var(--talk-rate, 1)) ease-in-out infinite;
+}
 .seat.chair-seat .bust-fallback .head { outline: 1px dashed rgba(196,163,90,0.55); outline-offset: 3px; }
 @keyframes talk {
-  0%, 100% { transform: translateY(0) rotate(0); }
-  25% { transform: translateY(-3px) rotate(-1.2deg); }
-  50% { transform: translateY(-1px) rotate(0.6deg); }
-  75% { transform: translateY(-4px) rotate(1.1deg); }
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  20% { transform: translate3d(-1px, -2.4px, 0) rotate(-0.8deg); }
+  45% { transform: translate3d(0.8px, -0.7px, 0) rotate(0.45deg); }
+  70% { transform: translate3d(0.6px, -3px, 0) rotate(0.9deg); }
+  85% { transform: translate3d(-0.5px, -1px, 0) rotate(-0.35deg); }
 }
 .seat:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; border-radius: 12px; }
 
@@ -1845,7 +1864,8 @@ button.opt.selected, button.opt[aria-pressed="true"] {
     min-height: 8.5rem;
     flex: none;
   }
-  .stage.roster .bust img { opacity: 1; }
+  /* Do not force every viseme to opacity 1. Blink is the last image and
+     would cover the open mouth. Shape rules above pick the one visible frame. */
   .stage.roster .bust-fallback {
     inset: 0;
     display: flex;
@@ -2029,6 +2049,18 @@ button.opt.selected, button.opt[aria-pressed="true"] {
 }
 @media (max-width: 699px) and (orientation: portrait) {
   body.drawer-open { overflow: hidden; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .seat .bust,
+  .seat.speaking .bust {
+    animation: none;
+  }
+  .seat .bust img,
+  .seat.speaking .bust.has-art img.open,
+  .seat.speaking .bust.has-art img.mid,
+  .seat.speaking .bust.has-art img.base {
+    transition: none;
+  }
 }
 .sw-update {
   position: fixed;
