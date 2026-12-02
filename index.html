@@ -16,21 +16,21 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Silver Board">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>Silver Board</title>
-  <meta name="description" content="Put a hard decision in front of an AI board of advisors. Named seats debate it. You get one verdict. Join the waitlist.">
+  <title>Silver Board - Your Dream Team in your pocket</title>
+  <meta name="description" content="Silver Board is an AI board of advisors. You state one decision. Named seats debate it. You get one verdict.">
   <link rel="canonical" href="https://arturito7ei.github.io/silver-board-site/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Silver Board">
-  <meta property="og:title" content="Silver Board">
-  <meta property="og:description" content="Put a hard decision in front of an AI board of advisors. Named seats debate it. You get one verdict. Join the waitlist.">
+  <meta property="og:title" content="Silver Board - Your Dream Team in your pocket">
+  <meta property="og:description" content="Silver Board is an AI board of advisors. You state one decision. Named seats debate it. You get one verdict.">
   <meta property="og:url" content="https://arturito7ei.github.io/silver-board-site/">
   <meta property="og:image" content="https://arturito7ei.github.io/silver-board-site/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Silver Board. An AI board of advisors for hard decisions.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Silver Board">
-  <meta name="twitter:description" content="Put a hard decision in front of an AI board of advisors. Named seats debate it. You get one verdict. Join the waitlist.">
+  <meta name="twitter:title" content="Silver Board - Your Dream Team in your pocket">
+  <meta name="twitter:description" content="Silver Board is an AI board of advisors. You state one decision. Named seats debate it. You get one verdict.">
   <meta name="twitter:image" content="https://arturito7ei.github.io/silver-board-site/og.png">
   <meta name="twitter:image:alt" content="Silver Board. An AI board of advisors for hard decisions.">
   <link rel="manifest" href="manifest.webmanifest">
@@ -54,27 +54,104 @@
 </head>
 <body>
   <section class="landing" id="landing" tabindex="-1" aria-labelledby="landingTitle">
+    <header class="landing-header">
+      <a class="landing-brand" href="./">
+        <span class="mark" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="currentColor" role="img" aria-label="7Ei"><path d="M43.5 8.74 56.5 8.74 63 20 56.5 31.26 43.5 31.26 37 20Z"/><path d="M17.52 23.74 30.52 23.74 37.02 35 30.52 46.26 17.52 46.26 11.02 35Z"/><path d="M69.48 23.74 82.48 23.74 88.98 35 82.48 46.26 69.48 46.26 62.98 35Z"/><path d="M43.5 38.74 56.5 38.74 63 50 56.5 61.26 43.5 61.26 37 50Z"/><path d="M17.52 53.74 30.52 53.74 37.02 65 30.52 76.26 17.52 76.26 11.02 65Z"/><path d="M69.48 53.74 82.48 53.74 88.98 65 82.48 76.26 69.48 76.26 62.98 65Z"/><path d="M43.5 68.74 56.5 68.74 63 80 56.5 91.26 43.5 91.26 37 80Z"/></svg></span>
+        <span class="brand-name">Silver Board</span>
+      </a>
+    </header>
     <div class="landing-inner">
-      <p class="landing-kicker">Silver Board</p>
-      <h1 id="landingTitle">Put a hard decision in front of a board.</h1>
-      <p class="landing-lead">Silver Board is an AI board of advisors for founders and operators. You state one decision. Named seats debate it. A Ray Dalio seat chairs the board. You get one verdict.</p>
-      <h2>How it works</h2>
-      <ol class="phases">
-        <li><span>Frame</span> You state the decision and the options.</li>
-        <li><span>Field</span> Each seat speaks from its own view.</li>
-        <li><span>Tensions</span> The board names the conflicts.</li>
-        <li><span>Ratify</span> The seats answer those conflicts.</li>
-        <li><span>Signal</span> The board returns one verdict. One example is PROCEED WITH CONDITIONS.</li>
-      </ol>
+      <h1 id="landingTitle">Silver Board -<br>Your Dream Team <span class="keep">in your pocket</span></h1>
+      <p class="subhead">Put one decision on the table.</p>
+      <p class="landing-lead">Silver Board is an AI board of advisors.<br>You state one decision. Named seats debate it. You get one verdict.</p>
       <div class="landing-cta">
-        <a class="convene" href="#waitlist">Join the waitlist</a>
-        <button type="button" class="ghost" id="watchDemo">Watch a demo sitting</button>
+        <button type="button" class="ghost" data-open="interest" aria-haspopup="dialog" aria-controls="interest">Express your interest</button>
+        <button type="button" class="convene" data-open="beta" aria-haspopup="dialog" aria-controls="beta">Beta / early access</button>
       </div>
-      <p class="landing-note">The demo is a recorded sitting. It does not call a model.</p>
-      <!-- SOCIAL PROOF: placeholder only. Add a real customer, quote, or metric here when you have one. Do not invent one. -->
-      <form id="waitlistForm" class="waitlist" method="post" action="#">
-        <h2 id="waitlist">Join the waitlist</h2>
-        <p class="landing-note">There is no price on this page. We contact you by email or mobile when a seat opens.</p>
+      <p class="landing-note">Beta seats are for the first batch of Demo (Tier 1) users.</p>
+      <p class="disclaimer">The seats are AI simulations inspired by public figures. They are not those people. They do not endorse this product.</p>
+
+      <figure class="landing-demo">
+        <div class="demo-frame">
+          <video class="demo-video" autoplay muted loop playsinline poster="media/demo-poster.jpg" width="1280" height="720">
+            <source src="media/demo-loop.mp4" type="video/mp4">
+            <source src="media/demo-loop.webm" type="video/webm">
+          </video>
+          <img class="demo-fallback" src="media/demo-fallback.webp" width="1280" height="720" alt="Desktop and iPhone views of a Silver Board demo sitting. The board returns one verdict: Proceed with conditions.">
+          <span class="demo-badge" aria-hidden="true">Muted loop</span>
+        </div>
+        <figcaption>Recorded demo sitting. Desktop and iPhone. The clip does not call a model.</figcaption>
+      </figure>
+
+      <ul class="landing-seats" aria-label="Default table">
+        <li><img src="avatars/dalio-base.webp" width="64" height="64" alt=""><span>Dalio<span class="role">Chair</span></span></li>
+        <li><img src="avatars/buffett-base.webp" width="64" height="64" alt=""><span>Buffett</span></li>
+        <li><img src="avatars/suntzu-base.webp" width="64" height="64" alt=""><span>Sun Tzu · 1</span></li>
+        <li><img src="avatars/bezos-base.webp" width="64" height="64" alt=""><span>Bezos</span></li>
+        <li><img src="avatars/jensen-base.webp" width="64" height="64" alt=""><span>Jensen Huang</span></li>
+        <li><img src="avatars/musk-base.webp" width="64" height="64" alt=""><span>Elon Musk</span></li>
+        <li><img src="avatars/suntzu-base.webp" width="64" height="64" alt=""><span>Sun Tzu · 2</span></li>
+      </ul>
+    </div>
+    <footer class="site-footer">
+      <span>7Ei</span>
+      <a href="terms.html">Terms</a>
+      <a href="terms.html#privacy">Privacy notice</a>
+      <button type="button" class="footer-link" id="watchDemo">Watch a demo sitting</button>
+    </footer>
+
+    <dialog class="sheet" id="interest" aria-labelledby="interest-title">
+      <form id="interestForm" class="sheet-form" method="post" action="#">
+        <p class="sheet-kicker">Contact</p>
+        <h2 id="interest-title">Express your interest</h2>
+        <p class="form-lead">Tell us how we should contact you. This is not a beta request.</p>
+        <div class="hp" aria-hidden="true">
+          <label for="interest_company_website">Website</label>
+          <input id="interest_company_website" name="company_website" type="text" tabindex="-1" autocomplete="off">
+        </div>
+        <label for="interestFirst">First name
+          <input id="interestFirst" name="first_name" type="text" autocomplete="given-name" autocapitalize="words" required>
+        </label>
+        <label for="interestLast">Last name
+          <input id="interestLast" name="last_name" type="text" autocomplete="family-name" autocapitalize="words" required>
+        </label>
+        <label for="interestMobile">Mobile
+          <input id="interestMobile" name="mobile" type="tel" autocomplete="tel" inputmode="tel" required>
+        </label>
+        <label for="interestEmail">Email
+          <input id="interestEmail" name="email" type="email" autocomplete="email" inputmode="email" required>
+        </label>
+        <label for="interestType">Interest type
+          <select id="interestType" name="interest_type" required>
+            <option value="" selected disabled>Select one</option>
+            <option value="investor">Investor</option>
+            <option value="pr">PR</option>
+            <option value="social">Social media</option>
+            <option value="partnership">Partnership</option>
+            <option value="masterclass">Masterclass proposition</option>
+          </select>
+        </label>
+        <div class="consent">
+          <input id="interestConsent" name="consent" type="checkbox" value="yes" required aria-invalid="false" aria-describedby="interestError">
+          <p class="consent-copy">
+            <label for="interestConsent">I agree that <span class="legal-placeholder">[OPERATOR_NAME]</span> may use my first name, last name, mobile number, email address, and the interest type I select, to contact me about that interest only. I do not agree to join the beta list. I do not agree to receive marketing, unless I later opt in. I can withdraw this consent at any time by contacting <span class="legal-placeholder">[CONTACT_EMAIL]</span>.</label>
+          </p>
+        </div>
+        <p class="legal-line">Read the <a href="terms.html#privacy">Privacy notice</a> and the <a href="terms.html">Terms</a>.</p>
+        <p class="form-error" id="interestError" role="alert"></p>
+        <div class="form-actions">
+          <button class="convene" type="submit">Send</button>
+          <button class="ghost" type="button" data-close>Close</button>
+        </div>
+        <p class="form-status" id="interestStatus" role="status" aria-live="polite"></p>
+      </form>
+    </dialog>
+
+    <dialog class="sheet" id="beta" aria-labelledby="beta-title">
+      <form id="waitlistForm" class="sheet-form" method="post" action="#">
+        <p class="sheet-kicker">First beta batch</p>
+        <h2 id="beta-title">Beta / early access</h2>
+        <p class="form-lead">This list is for the first beta batch of Demo (Tier 1) users. Batch size: <span class="legal-placeholder">[BATCH_SIZE]</span>. Start date: <span class="legal-placeholder">[START_DATE]</span>.</p>
         <div class="hp" aria-hidden="true">
           <label for="company_website">Website</label>
           <input id="company_website" name="company_website" type="text" tabindex="-1" autocomplete="off">
@@ -101,14 +178,13 @@
           </p>
         </div>
         <p class="form-error" id="waitlistError" role="alert"></p>
-        <button class="convene" type="submit">Join the waitlist</button>
+        <div class="form-actions">
+          <button class="convene" type="submit">Join the waitlist</button>
+          <button class="ghost" type="button" data-close>Close</button>
+        </div>
         <p class="form-status" id="waitlistStatus" role="status" aria-live="polite"></p>
       </form>
-      <footer class="site-footer">
-        <a href="terms.html">Terms</a>
-        <a href="terms.html#privacy">Privacy notice</a>
-      </footer>
-    </div>
+    </dialog>
   </section>
   <div class="app-shell">
     <div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>

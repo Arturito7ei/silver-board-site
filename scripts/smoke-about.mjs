@@ -15,7 +15,11 @@ const types = {
   ".json": "application/json",
   ".webmanifest": "application/manifest+json",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
   ".webp": "image/webp",
+  ".mp4": "video/mp4",
+  ".webm": "video/webm",
   ".svg": "image/svg+xml",
 };
 
@@ -46,7 +50,7 @@ const server = http.createServer((req, res) => {
 });
 
 const OLD_CACHE = "silver-board-shell-v3";
-const NEW_CACHE = "silver-board-shell-v9";
+const NEW_CACHE = "silver-board-shell-v10";
 const OLD_SW = `
 const CACHE = ${JSON.stringify(OLD_CACHE)};
 self.addEventListener("install", (event) => {
@@ -253,15 +257,42 @@ async function assertPublicLanding(page, label) {
   });
   await page.goto(`http://public.test:${port}/`, { waitUntil: "domcontentloaded" });
   await page.waitForSelector("#landingTitle", { timeout: 5000 });
+  const title = await page.title();
+  if (title !== "Silver Board - Your Dream Team in your pocket") {
+    throw new Error(`${label}: title is ${JSON.stringify(title)}`);
+  }
   const landingText = await page.locator("#landing").innerText();
-  if (!landingText.includes("Join the waitlist") || !landingText.includes("Watch a demo sitting")) {
-    throw new Error(`${label}: landing is missing the calls to action`);
+  for (const needle of [
+    "Put one decision on the table.",
+    "Silver Board is an AI board of advisors.",
+    "You state one decision. Named seats debate it. You get one verdict.",
+    "Express your interest",
+    "Beta / early access",
+    "The seats are AI simulations inspired by public figures. They are not those people. They do not endorse this product.",
+    "Watch a demo sitting",
+    "Dalio",
+    "Buffett",
+    "Sun Tzu · 1",
+    "Bezos",
+    "Jensen Huang",
+    "Elon Musk",
+    "Sun Tzu · 2",
+  ]) {
+    if (!landingText.includes(needle)) throw new Error(`${label}: landing is missing ${JSON.stringify(needle)}`);
   }
-  if (!/frame/i.test(landingText) || !/field/i.test(landingText) || !/tensions/i.test(landingText) || !/ratify/i.test(landingText) || !/signal/i.test(landingText)) {
-    throw new Error(`${label}: landing is missing the five phases`);
-  }
+  const keep = await page.evaluate(() => getComputedStyle(document.querySelector("#landingTitle .keep")).whiteSpace);
+  if (keep !== "nowrap") throw new Error(`${label}: "in your pocket" is not kept together (${keep})`);
   if (/\/silver-board|sessions\/|Precedence/.test(landingText)) {
     throw new Error(`${label}: landing still shows developer copy`);
+  }
+  const sources = await page.evaluate(() => ({
+    mp4: !!document.querySelector("video source[type='video/mp4']"),
+    webm: !!document.querySelector("video source[type='video/webm']"),
+    poster: document.querySelector("video")?.getAttribute("poster") || "",
+    fallback: !!document.querySelector(".demo-fallback"),
+  }));
+  if (!sources.mp4 || !sources.webm || sources.poster !== "media/demo-poster.jpg" || !sources.fallback) {
+    throw new Error(`${label}: demo media is incomplete: ${JSON.stringify(sources)}`);
   }
   const hiddenBits = await page.evaluate(() => {
     const visible = (id) => {
@@ -285,6 +316,8 @@ async function assertPublicLanding(page, label) {
     throw new Error(`${label}: public landing chrome is wrong: ${JSON.stringify(hiddenBits)}`);
   }
   if (hiddenBits.overflow) throw new Error(`${label}: landing overflows sideways`);
+  await page.locator("[data-open=beta]").click();
+  await page.waitForSelector("#beta[open]");
   const formShape = await page.evaluate(() => {
     const form = document.getElementById("waitlistForm");
     const shown = [...form.querySelectorAll("input, textarea, select")]
@@ -342,6 +375,93 @@ async function assertPublicLanding(page, label) {
     throw new Error(`${label}: placeholder form did not explain that nothing was sent: ${status}`);
   }
   if (leaked.length) throw new Error(`${label}: tracking or form POST ran while unset: ${leaked.join(", ")}`);
+  await page.keyboard.press("Escape");
+  await page.waitForSelector("#beta", { state: "hidden" });
+  const betaFocus = await page.evaluate(() => document.activeElement?.getAttribute("data-open"));
+  if (betaFocus !== "beta") throw new Error(`${label}: Esc did not return focus to Beta / early access (${betaFocus})`);
+
+  await page.locator("[data-open=interest]").click();
+  await page.waitForSelector("#interest[open]");
+  const interestShape = await page.evaluate(() => {
+    const form = document.getElementById("interestForm");
+    const shown = [...form.querySelectorAll("input, textarea, select")]
+      .filter((el) => !el.closest(".hp"))
+      .map((el) => `${el.name}:${el.type}:${el.getAttribute("autocomplete")}:${el.required}`);
+    const consent = document.querySelector("#interestConsent + .consent-copy, label[for=interestConsent]")?.textContent || "";
+    const legal = document.querySelector("#interest .legal-line")?.textContent || "";
+    const honey = form.querySelector("[name=company_website]");
+    const trap = honey ? honey.closest(".hp") : null;
+    const rect = trap ? trap.getBoundingClientRect() : null;
+    const dialog = document.getElementById("interest").getBoundingClientRect();
+    return {
+      shown: shown.join(","),
+      consent,
+      legal,
+      honey: trap ? { w: rect.width, h: rect.height } : null,
+      dialogTop: dialog.top,
+      dialogBottom: dialog.bottom,
+      dialogWidth: dialog.width,
+      innerHeight: window.innerHeight,
+      innerWidth: window.innerWidth,
+      overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+    };
+  });
+  const wantInterest = [
+    "first_name:text:given-name:true",
+    "last_name:text:family-name:true",
+    "mobile:tel:tel:true",
+    "email:email:email:true",
+    "interest_type:select-one:null:true",
+    "consent:checkbox:null:true",
+  ].join(",");
+  if (interestShape.shown !== wantInterest) {
+    throw new Error(`${label}: interest fields changed: ${interestShape.shown}`);
+  }
+  if (!interestShape.consent.includes("to contact me about that interest only") || !interestShape.consent.includes("I do not agree to join the beta list.")) {
+    throw new Error(`${label}: interest consent text changed`);
+  }
+  if (interestShape.consent.includes("add me to the Silver Board waitlist")) {
+    throw new Error(`${label}: interest form is using the waitlist consent`);
+  }
+  if (!interestShape.legal.includes("Read the Privacy notice and the Terms.")) {
+    throw new Error(`${label}: interest form is missing the privacy and terms line: ${interestShape.legal}`);
+  }
+  if (!interestShape.honey || interestShape.honey.w > 2 || interestShape.honey.h > 2) {
+    throw new Error(`${label}: interest honeypot should stay hidden`);
+  }
+  if (interestShape.overflow) throw new Error(`${label}: interest sheet overflows sideways`);
+  const phone = interestShape.innerWidth < 700;
+  if (phone && interestShape.dialogBottom < interestShape.innerHeight - 8) {
+    throw new Error(`${label}: phone interest form should sit on the bottom edge`);
+  }
+  if (!phone && interestShape.dialogTop < 24) {
+    throw new Error(`${label}: wide interest form should be a centered modal`);
+  }
+  await page.keyboard.press("Tab");
+  const trapped = await page.evaluate(() => document.getElementById("interest").contains(document.activeElement));
+  if (!trapped) throw new Error(`${label}: Tab left the interest dialog`);
+  await page.locator("#interestFirst").fill("Ada");
+  await page.locator("#interestLast").fill("Lovelace");
+  await page.locator("#interestMobile").fill("+41790000000");
+  await page.locator("#interestEmail").fill("ada@example.com");
+  await page.locator("#interestType").selectOption("investor");
+  await page.locator("#interestForm button[type=submit]").click();
+  const interestBlocked = ((await page.locator("#interestError").textContent()) || "").trim();
+  if (!/tick the box to agree/i.test(interestBlocked) || !/without that consent/i.test(interestBlocked)) {
+    throw new Error(`${label}: unticked interest consent did not show a clear error: ${interestBlocked}`);
+  }
+  await page.locator("#interestConsent").check();
+  await page.locator("#interestForm button[type=submit]").click();
+  const interestStatus = (await page.locator("#interestStatus").textContent()) || "";
+  if (!/not open yet/i.test(interestStatus) || !/did not send/i.test(interestStatus)) {
+    throw new Error(`${label}: placeholder interest form did not explain that nothing was sent: ${interestStatus}`);
+  }
+  if (leaked.length) throw new Error(`${label}: tracking or form POST ran while unset: ${leaked.join(", ")}`);
+  await page.keyboard.press("Escape");
+  await page.waitForSelector("#interest", { state: "hidden" });
+  const interestFocus = await page.evaluate(() => document.activeElement?.getAttribute("data-open"));
+  if (interestFocus !== "interest") throw new Error(`${label}: Esc did not return focus to Express your interest (${interestFocus})`);
+
   await page.waitForFunction(() => document.querySelectorAll(".seat").length >= 7, { timeout: 8000 });
   await page.locator("#watchDemo").click();
   await page.waitForSelector("#landing", { state: "hidden", timeout: 5000 });
@@ -451,6 +571,59 @@ try {
     console.log("smoke ok; reduced motion keeps the speaking seat still with eyes open");
   } finally {
     await stillPage.close();
+  }
+  const layoutPage = await browser.newPage({ viewport: { width: 430, height: 932 }, hasTouch: true, isMobile: true });
+  try {
+    await layoutPage.emulateMedia({ reducedMotion: "reduce" });
+    await layoutPage.goto(`http://public.test:${port}/`, { waitUntil: "domcontentloaded" });
+    await layoutPage.waitForSelector("#landingTitle");
+    const reduced = await layoutPage.evaluate(() => {
+      const video = document.querySelector(".demo-video");
+      const fallback = document.querySelector(".demo-fallback");
+      return {
+        video: getComputedStyle(video).display,
+        fallback: getComputedStyle(fallback).display,
+        paused: video.paused,
+        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+      };
+    });
+    if (reduced.video !== "none" || reduced.fallback === "none" || !reduced.paused) {
+      throw new Error(`430 reduced-motion landing should show the still: ${JSON.stringify(reduced)}`);
+    }
+    if (reduced.overflow) throw new Error("430 reduced-motion landing overflows sideways");
+    await layoutPage.locator("[data-open=interest]").click();
+    await layoutPage.waitForSelector("#interest[open]");
+    const sheet = await layoutPage.evaluate(() => {
+      const box = document.getElementById("interest").getBoundingClientRect();
+      return {
+        top: box.top,
+        bottom: box.bottom,
+        width: box.width,
+        height: window.innerHeight,
+        innerWidth: window.innerWidth,
+        overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+      };
+    });
+    if (sheet.bottom < sheet.height - 8 || sheet.width < sheet.innerWidth - 2 || sheet.overflow) {
+      throw new Error(`430 interest form should be a bottom sheet: ${JSON.stringify(sheet)}`);
+    }
+    await layoutPage.keyboard.press("Escape");
+    await layoutPage.waitForSelector("#interest", { state: "hidden" });
+    await layoutPage.setViewportSize({ width: 900, height: 1100 });
+    const wide = await layoutPage.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
+    if (wide) throw new Error("900 landing overflows sideways");
+    await layoutPage.locator("[data-open=interest]").click();
+    await layoutPage.waitForSelector("#interest[open]");
+    const modal = await layoutPage.evaluate(() => {
+      const box = document.getElementById("interest").getBoundingClientRect();
+      return { top: box.top, bottom: box.bottom, height: window.innerHeight, overflow: document.documentElement.scrollWidth > window.innerWidth + 1 };
+    });
+    if (modal.top < 24 || modal.bottom > modal.height - 8 || modal.overflow) {
+      throw new Error(`900 interest form should be a centered modal: ${JSON.stringify(modal)}`);
+    }
+    console.log("smoke ok; 430 reduced-motion still and 900 modal");
+  } finally {
+    await layoutPage.close();
   }
   const publicViews = [
     ["390x844 public", 390, 844, true],

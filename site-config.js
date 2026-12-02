@@ -6,19 +6,25 @@
       You can use a mailto: URL instead (the visitor's email app opens).
       While this is REPLACE_ME, the form does not send anything.
 
-   2. ANALYTICS_SRC and ANALYTICS_DOMAIN
+   2. INTEREST_FORM_ENDPOINT
+      Same rules as FORM_ENDPOINT, for the Express your interest form.
+      While this is REPLACE_ME, that form does not send anything.
+
+   3. ANALYTICS_SRC and ANALYTICS_DOMAIN
       Leave both empty and no analytics script loads.
       Cookieless example (Plausible):
         ANALYTICS_SRC = "https://plausible.io/js/script.js"
         ANALYTICS_DOMAIN = "arturito7ei.github.io"
-      Events: waitlist_submit, demo_click.
+      Events: waitlist_submit, interest_submit, demo_click.
 */
 const FORM_ENDPOINT = "REPLACE_ME";
+const INTEREST_FORM_ENDPOINT = "REPLACE_ME";
 const ANALYTICS_SRC = "";
 const ANALYTICS_DOMAIN = "";
 
 window.SILVER_BOARD = {
   FORM_ENDPOINT,
+  INTEREST_FORM_ENDPOINT,
   ANALYTICS_SRC,
   ANALYTICS_DOMAIN,
 };

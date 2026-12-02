@@ -1,7 +1,7 @@
 /* Static shell for GitHub Pages. Paths are relative to this file so a project
    subpath (…/silver-board-site/) works without a root-absolute URL.
    Shell files are network-first so an installed PWA leaves an old cache. */
-const CACHE = "silver-board-shell-v9";
+const CACHE = "silver-board-shell-v10";
 const SHELL = [
   "./",
   "./index.html",
@@ -12,6 +12,10 @@ const SHELL = [
   "./landing.js",
   "./manifest.webmanifest",
   "./table-totem.png",
+  "./media/demo-loop.mp4",
+  "./media/demo-loop.webm",
+  "./media/demo-poster.jpg",
+  "./media/demo-fallback.webp",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./icons/icon-maskable-192.png",
@@ -19,7 +23,7 @@ const SHELL = [
   "./icons/apple-touch-icon.png",
 ].map((path) => new URL(path, self.location).href);
 
-const STATIC_EXT = /\.(?:html|css|js|webmanifest|png|jpe?g|webp|gif|svg|ico|json|txt|woff2?)$/i;
+const STATIC_EXT = /\.(?:html|css|js|webmanifest|png|jpe?g|webp|gif|svg|ico|json|txt|woff2?|mp4|webm)$/i;
 const SHELL_EXT = /\.(?:html|css|js)$/i;
 
 self.addEventListener("install", (event) => {

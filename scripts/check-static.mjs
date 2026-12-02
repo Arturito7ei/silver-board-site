@@ -48,7 +48,7 @@ function checkManifest() {
   }
 }
 
-const ASSET = /\.(?:html|css|js|mjs|webmanifest|png|jpe?g|webp|gif|svg|ico|json|txt|woff2?)$/i;
+const ASSET = /\.(?:html|css|js|mjs|webmanifest|png|jpe?g|webp|gif|svg|ico|json|txt|woff2?|mp4|webm)$/i;
 const SKIP = /^(?:board\/|ledger\.json$)/;
 const refs = new Map();
 
@@ -117,6 +117,21 @@ for (const needle of [
   'name="twitter:card"',
   'id="watchDemo"',
   'id="waitlistForm"',
+  'id="interestForm"',
+  'name="interest_type"',
+  "Express your interest",
+  "Beta / early access",
+  "Silver Board - Your Dream Team in your pocket",
+  "Put one decision on the table.",
+  "to contact me about that interest only",
+  "add me to the Silver Board waitlist",
+  "I do not agree to join the beta list.",
+  "[BATCH_SIZE]",
+  "[START_DATE]",
+  "media/demo-loop.mp4",
+  "media/demo-loop.webm",
+  "media/demo-poster.jpg",
+  "media/demo-fallback.webp",
   'name="company_website"',
   'autocomplete="given-name"',
   'autocomplete="family-name"',
@@ -169,15 +184,21 @@ if (!isFile("terms.html")) {
   if (/fictional/i.test(terms)) errors.push("terms.html must not call the personas fictional");
 }
 const worker = read("sw.js");
-if (!worker.includes('const CACHE = "silver-board-shell-v9"')) {
-  errors.push("service worker cache is not silver-board-shell-v9");
+if (!worker.includes('const CACHE = "silver-board-shell-v10"')) {
+  errors.push("service worker cache is not silver-board-shell-v10");
 }
-if (!read("scripts/smoke-about.mjs").includes('const NEW_CACHE = "silver-board-shell-v9"')) {
-  errors.push("smoke test NEW_CACHE is not silver-board-shell-v9");
+for (const asset of ["media/demo-loop.mp4", "media/demo-loop.webm", "media/demo-poster.jpg", "media/demo-fallback.webp"]) {
+  if (!worker.includes(`"./${asset}"`)) errors.push(`service worker shell is missing ${asset}`);
+}
+if (!read("scripts/smoke-about.mjs").includes('const NEW_CACHE = "silver-board-shell-v10"')) {
+  errors.push("smoke test NEW_CACHE is not silver-board-shell-v10");
 }
 if (isFile("site-config.js")) {
   const cfg = read("site-config.js");
   if (!/FORM_ENDPOINT\s*=/.test(cfg)) errors.push("site-config.js is missing FORM_ENDPOINT");
+  if (!/INTEREST_FORM_ENDPOINT\s*=\s*"REPLACE_ME"/.test(cfg)) {
+    errors.push("site-config.js is missing INTEREST_FORM_ENDPOINT = \"REPLACE_ME\"");
+  }
   if (!/ANALYTICS_SRC\s*=/.test(cfg) || !/ANALYTICS_DOMAIN\s*=/.test(cfg)) {
     errors.push("site-config.js is missing the analytics constants");
   }

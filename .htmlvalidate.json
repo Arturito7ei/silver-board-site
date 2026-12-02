@@ -5,6 +5,7 @@
     "aria-label-misuse": "off",
     "no-redundant-for": "off",
     "no-redundant-aria-label": "off",
-    "no-implicit-input-type": "off"
+    "no-implicit-input-type": "off",
+    "no-autoplay": "off"
   }
 }

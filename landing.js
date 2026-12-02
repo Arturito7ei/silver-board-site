@@ -38,129 +38,204 @@ function trackLanding(name) {
 }
 
 const WAITLIST_FIELDS = ["first_name", "last_name", "mobile", "email", "consent"];
-const CONSENT_ERROR = "Tick the box to agree before joining. We will not add you to the waitlist without that consent.";
+const INTEREST_FIELDS = ["first_name", "last_name", "mobile", "email", "interest_type", "consent"];
+const WAITLIST_CONSENT_ERROR = "Tick the box to agree before joining. We will not add you to the waitlist without that consent.";
+const INTEREST_CONSENT_ERROR = "Tick the box to agree before sending. We will not send your details without that consent.";
+const WAITLIST_CLOSED = "The waitlist is not open yet. We did not send your details.";
+const INTEREST_CLOSED = "The interest form is not open yet. We did not send your details.";
 
-function setWaitlistStatus(text) {
-  const status = document.getElementById("waitlistStatus");
-  if (status) status.textContent = text;
-}
+let sheetOpener = null;
 
-function setWaitlistError(text) {
-  const error = document.getElementById("waitlistError");
-  const consent = document.getElementById("waitlistConsent");
-  if (error) error.textContent = text || "";
-  if (consent) consent.setAttribute("aria-invalid", text ? "true" : "false");
+function setFormText(id, text) {
+  const node = document.getElementById(id);
+  if (node) node.textContent = text || "";
 }
 
 function consentBox(form) {
   return form.querySelector("[name=consent]");
 }
 
-function consentIsChecked(form) {
+function consentIsChecked(form, message) {
   const box = consentBox(form);
   if (!box) return false;
   if (box.checked) {
     box.setCustomValidity("");
     return true;
   }
-  box.setCustomValidity(CONSENT_ERROR);
+  box.setCustomValidity(message);
   return false;
 }
 
-function waitlistPayload(form) {
+function formPayload(form, fields) {
   const data = new FormData(form);
   const body = new FormData();
-  for (const key of WAITLIST_FIELDS) {
+  for (const key of fields) {
     const value = data.get(key);
     body.append(key, value == null ? "" : String(value).trim());
   }
   return body;
 }
 
-function waitlistBody(form) {
+function payloadText(form, fields) {
   const lines = [];
-  for (const [key, value] of waitlistPayload(form).entries()) {
+  for (const [key, value] of formPayload(form, fields).entries()) {
     lines.push(`${key}: ${value}`);
   }
   return lines.join("\n");
 }
 
-async function submitWaitlist(form, endpoint) {
+async function submitNamedForm(form, endpoint, fields, copy) {
   if (!endpoint) {
-    setWaitlistStatus("The waitlist is not open yet. We did not send your details.");
+    setFormText(copy.statusId, copy.closed);
     return;
   }
   if (endpoint.startsWith("mailto:")) {
     const join = endpoint.includes("?") ? "&" : "?";
-    const href = `${endpoint}${join}subject=${encodeURIComponent("Silver Board waitlist")}&body=${encodeURIComponent(waitlistBody(form))}`;
+    const href = `${endpoint}${join}subject=${encodeURIComponent(copy.subject)}&body=${encodeURIComponent(payloadText(form, fields))}`;
     window.location.href = href;
-    setWaitlistStatus("Your email app is open. Send the message to join the list.");
+    setFormText(copy.statusId, copy.mailto);
     return;
   }
   const response = await fetch(endpoint, {
     method: "POST",
-    body: waitlistPayload(form),
+    body: formPayload(form, fields),
     headers: { Accept: "application/json" },
     mode: "cors",
     credentials: "omit",
   });
   if (!response.ok) throw new Error(String(response.status));
   form.reset();
-  setWaitlistStatus("You are on the list. We will contact you when a seat opens.");
+  setFormText(copy.statusId, copy.success);
+}
+
+function bindNamedForm(form, endpoint, fields, copy) {
+  if (!form) return;
+  form.noValidate = true;
+  if (endpoint) form.action = endpoint;
+  const consent = consentBox(form);
+  if (consent) {
+    consent.addEventListener("change", () => {
+      if (consent.checked) {
+        consent.setCustomValidity("");
+        setFormText(copy.errorId, "");
+        consent.setAttribute("aria-invalid", "false");
+      }
+    });
+  }
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const honey = form.querySelector("[name=company_website]");
+    if (honey && String(honey.value || "").trim()) {
+      setFormText(copy.errorId, "");
+      if (consent) consent.setAttribute("aria-invalid", "false");
+      setFormText(copy.statusId, endpoint ? copy.success : copy.closed);
+      form.reset();
+      return;
+    }
+    const agreed = consentIsChecked(form, copy.consentError);
+    setFormText(copy.errorId, agreed ? "" : copy.consentError);
+    if (consent) consent.setAttribute("aria-invalid", agreed ? "false" : "true");
+    if (!agreed) {
+      if (consent) consent.focus();
+      return;
+    }
+    if (!form.reportValidity()) return;
+    trackLanding(copy.eventName);
+    const button = form.querySelector("[type=submit]");
+    if (button) button.disabled = true;
+    submitNamedForm(form, endpoint, fields, copy)
+      .catch(() => {
+        setFormText(copy.statusId, "We could not send the form. Try again later.");
+      })
+      .finally(() => {
+        if (button) button.disabled = false;
+      });
+  });
+}
+
+function closeOpenSheets() {
+  document.querySelectorAll("dialog.sheet[open]").forEach((dialog) => dialog.close());
+}
+
+function openSheet(id, opener) {
+  const dialog = document.getElementById(id);
+  if (!dialog || typeof dialog.showModal !== "function" || dialog.open) return;
+  closeOpenSheets();
+  sheetOpener = opener || null;
+  dialog.showModal();
+  document.body.classList.add("form-open");
+}
+
+function bindSheets() {
+  document.querySelectorAll("[data-open]").forEach((button) => {
+    button.addEventListener("click", () => openSheet(button.getAttribute("data-open"), button));
+  });
+  document.querySelectorAll("dialog.sheet").forEach((dialog) => {
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+    dialog.addEventListener("close", () => {
+      if (!document.querySelector("dialog.sheet[open]")) document.body.classList.remove("form-open");
+      const opener = sheetOpener;
+      sheetOpener = null;
+      if (opener && typeof opener.focus === "function") opener.focus();
+    });
+    dialog.querySelectorAll("[data-close]").forEach((button) => {
+      button.addEventListener("click", () => dialog.close());
+    });
+  });
+  const which = new URLSearchParams(location.search).get("form");
+  if (which === "interest" || which === "beta") {
+    openSheet(which, document.querySelector(`[data-open="${which}"]`));
+  }
+}
+
+function bindDemoMotion() {
+  const video = document.querySelector(".demo-video");
+  if (!video) return;
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const apply = () => {
+    if (reduce.matches) {
+      video.pause();
+      video.autoplay = false;
+      return;
+    }
+    const play = video.play();
+    if (play && typeof play.catch === "function") play.catch(() => {});
+  };
+  apply();
+  if (typeof reduce.addEventListener === "function") reduce.addEventListener("change", apply);
 }
 
 function bindPublicLanding(hooks) {
   const cfg = window.SILVER_BOARD || {};
   mountAnalytics(cfg);
-  const form = document.getElementById("waitlistForm");
-  const endpoint = formEndpoint(cfg.FORM_ENDPOINT);
-  if (form) {
-    form.noValidate = true;
-    if (endpoint) form.action = endpoint;
-    const consent = consentBox(form);
-    if (consent) {
-      consent.addEventListener("change", () => {
-        if (consent.checked) {
-          consent.setCustomValidity("");
-          setWaitlistError("");
-        }
-      });
-    }
-    form.addEventListener("submit", (event) => {
-      event.preventDefault();
-      const honey = form.querySelector("[name=company_website]");
-      if (honey && String(honey.value || "").trim()) {
-        setWaitlistError("");
-        setWaitlistStatus(
-          endpoint
-            ? "You are on the list. We will contact you when a seat opens."
-            : "The waitlist is not open yet. We did not send your details.",
-        );
-        form.reset();
-        return;
-      }
-      const agreed = consentIsChecked(form);
-      setWaitlistError(agreed ? "" : CONSENT_ERROR);
-      if (!agreed) {
-        if (consent) consent.focus();
-        return;
-      }
-      if (!form.reportValidity()) return;
-      trackLanding("waitlist_submit");
-      const button = form.querySelector("[type=submit]");
-      if (button) button.disabled = true;
-      submitWaitlist(form, endpoint)
-        .catch(() => {
-          setWaitlistStatus("We could not send the form. Try again later.");
-        })
-        .finally(() => {
-          if (button) button.disabled = false;
-        });
-    });
-  }
+  bindSheets();
+  bindDemoMotion();
+  bindNamedForm(document.getElementById("waitlistForm"), formEndpoint(cfg.FORM_ENDPOINT), WAITLIST_FIELDS, {
+    statusId: "waitlistStatus",
+    errorId: "waitlistError",
+    consentError: WAITLIST_CONSENT_ERROR,
+    closed: WAITLIST_CLOSED,
+    success: "You are on the list. We will contact you when a seat opens.",
+    mailto: "Your email app is open. Send the message to join the list.",
+    subject: "Silver Board waitlist",
+    eventName: "waitlist_submit",
+  });
+  bindNamedForm(document.getElementById("interestForm"), formEndpoint(cfg.INTEREST_FORM_ENDPOINT), INTEREST_FIELDS, {
+    statusId: "interestStatus",
+    errorId: "interestError",
+    consentError: INTEREST_CONSENT_ERROR,
+    closed: INTEREST_CLOSED,
+    success: "We have your interest. We will contact you about that only.",
+    mailto: "Your email app is open. Send the message to share your interest.",
+    subject: "Silver Board interest",
+    eventName: "interest_submit",
+  });
   const watch = document.getElementById("watchDemo");
   if (watch) {
     watch.addEventListener("click", () => {
+      closeOpenSheets();
       trackLanding("demo_click");
       if (hooks && typeof hooks.onDemo === "function") hooks.onDemo();
     });
