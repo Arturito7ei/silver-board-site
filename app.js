@@ -1410,6 +1410,7 @@ async function refreshOperatorLog() {
 }
 
 async function openSettings() {
+  if (document.body.classList.contains("public-site")) return;
   const note = $("settingsNote");
   const msg = $("settingsMsg");
   const dlg = $("settings");
@@ -2472,8 +2473,39 @@ async function whenServiceWorkerReady() {
   });
 }
 
+function showPublicLanding(opts = {}) {
+  document.body.classList.add("public-site", "public-landing");
+  const waitBtn = $("topbarWaitlist");
+  if (waitBtn) waitBtn.hidden = true;
+  const settingsBtn = $("settingsBtn");
+  if (settingsBtn) settingsBtn.hidden = true;
+  const landing = $("landing");
+  if (opts.focus && landing) landing.focus();
+}
+
+function startPublicDemo() {
+  document.documentElement.classList.remove("public-pending");
+  document.body.classList.remove("public-landing");
+  const waitBtn = $("topbarWaitlist");
+  if (waitBtn) waitBtn.hidden = false;
+  const demo = pickLaunchDemo(state.allSessions) || { id: DEMO_ID };
+  stream(demo.id, true);
+  requestAnimationFrame(() => {
+    syncNarrowChrome();
+    if (waitBtn) waitBtn.focus();
+  });
+}
+
 async function boot() {
   bindAbout();
+  if (STATIC) {
+    showPublicLanding();
+    if (typeof bindPublicLanding === "function") {
+      bindPublicLanding({ onDemo: startPublicDemo, onShowLanding: showPublicLanding });
+    }
+  } else {
+    document.documentElement.classList.remove("public-pending");
+  }
   await whenServiceWorkerReady();
   const seats = await api("/api/seats");
   state.byKey = Object.fromEntries((seats.advisors || []).map((a) => [a.key, a]));
@@ -2574,14 +2606,13 @@ async function boot() {
   bindMotionPreference();
 
   const sess = await refreshSessions();
-  const live = sess.live || sess.running;
-  if (live) stream(live, false);
-  else {
-    const demo = pickLaunchDemo(sess.sessions);
-    if (demo) stream(demo.id, true);
-  }
-
   if (!STATIC) {
+    const live = sess.live || sess.running;
+    if (live) stream(live, false);
+    else {
+      const demo = pickLaunchDemo(sess.sessions);
+      if (demo) stream(demo.id, true);
+    }
     setInterval(async () => {
       if (state.current && state.playing) return;
       const data = await refreshSessions();

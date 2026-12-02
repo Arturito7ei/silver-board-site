@@ -46,7 +46,7 @@ const server = http.createServer((req, res) => {
 });
 
 const OLD_CACHE = "silver-board-shell-v3";
-const NEW_CACHE = "silver-board-shell-v6";
+const NEW_CACHE = "silver-board-shell-v7";
 const OLD_SW = `
 const CACHE = ${JSON.stringify(OLD_CACHE)};
 self.addEventListener("install", (event) => {
@@ -65,7 +65,7 @@ const origin = `http://127.0.0.1:${port}`;
 const browser = await chromium.launch({
   headless: true,
   executablePath: process.env.CHROME_PATH || undefined,
-  args: ["--no-sandbox"],
+  args: ["--no-sandbox", "--host-resolver-rules=MAP public.test 127.0.0.1"],
 });
 
 function bustOpacityScript() {
@@ -217,6 +217,65 @@ async function assertPopulated(page, label) {
   if (focusBack !== "aboutAdvisors") throw new Error(`${label}: focus did not return to the info button`);
 }
 
+async function assertPublicLanding(page, label) {
+  const leaked = [];
+  page.on("request", (req) => {
+    const url = req.url();
+    if (req.method() !== "GET") leaked.push(`${req.method()} ${url}`);
+    if (/plausible|google-analytics|googletagmanager|gtag|segment\.com/i.test(url)) leaked.push(url);
+  });
+  await page.goto(`http://public.test:${port}/`, { waitUntil: "domcontentloaded" });
+  await page.waitForSelector("#landingTitle", { timeout: 5000 });
+  const landingText = await page.locator("#landing").innerText();
+  if (!landingText.includes("Join the waitlist") || !landingText.includes("Watch a demo sitting")) {
+    throw new Error(`${label}: landing is missing the calls to action`);
+  }
+  if (!/frame/i.test(landingText) || !/field/i.test(landingText) || !/tensions/i.test(landingText) || !/ratify/i.test(landingText) || !/signal/i.test(landingText)) {
+    throw new Error(`${label}: landing is missing the five phases`);
+  }
+  if (/\/silver-board|sessions\/|Precedence/.test(landingText)) {
+    throw new Error(`${label}: landing still shows developer copy`);
+  }
+  const hiddenBits = await page.evaluate(() => {
+    const visible = (id) => {
+      const el = document.getElementById(id);
+      if (!el) return false;
+      const style = getComputedStyle(el);
+      if (style.display === "none" || style.visibility === "hidden") return false;
+      const rect = el.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0;
+    };
+    return {
+      settings: visible("settingsBtn"),
+      apiKey: visible("settingsApiKey"),
+      knowledge: visible("knowledgePane"),
+      shell: visible("stage"),
+      landing: visible("landing"),
+      overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+    };
+  });
+  if (!hiddenBits.landing || hiddenBits.shell || hiddenBits.settings || hiddenBits.apiKey || hiddenBits.knowledge) {
+    throw new Error(`${label}: public landing chrome is wrong: ${JSON.stringify(hiddenBits)}`);
+  }
+  if (hiddenBits.overflow) throw new Error(`${label}: landing overflows sideways`);
+  await page.locator("#waitlistEmail").fill("ada@example.com");
+  await page.locator("#waitlistName").fill("Ada");
+  await page.locator("#waitlistConsent").check();
+  await page.locator("#waitlistForm button[type=submit]").click();
+  const status = (await page.locator("#waitlistStatus").textContent()) || "";
+  if (!/not open yet/i.test(status) || !/did not send/i.test(status)) {
+    throw new Error(`${label}: placeholder form did not explain that nothing was sent: ${status}`);
+  }
+  if (leaked.length) throw new Error(`${label}: tracking or form POST ran while unset: ${leaked.join(", ")}`);
+  await page.waitForFunction(() => document.querySelectorAll(".seat").length >= 7, { timeout: 8000 });
+  await page.locator("#watchDemo").click();
+  await page.waitForSelector("#landing", { state: "hidden", timeout: 5000 });
+  await page.waitForSelector(".seat", { state: "visible", timeout: 5000 });
+  const settingsAfter = await page.locator("#settingsBtn").isVisible();
+  if (settingsAfter) throw new Error(`${label}: settings stayed visible after the demo opened`);
+  await assertSpeakingMouth(page, `${label} demo`);
+}
+
 async function assertUpgrade(page) {
   await page.route("**/sw.js", (route) =>
     route.fulfill({ status: 200, contentType: "application/javascript", body: OLD_SW }),
@@ -280,6 +339,23 @@ try {
     console.log("smoke ok; reduced motion keeps the speaking seat still with eyes open");
   } finally {
     await stillPage.close();
+  }
+  const publicViews = [
+    ["390x844 public", 390, 844, true],
+    ["884x1104 public", 884, 1104, false],
+  ];
+  for (const [label, width, height, mobile] of publicViews) {
+    const page = await browser.newPage({
+      viewport: { width, height },
+      hasTouch: true,
+      isMobile: mobile,
+    });
+    try {
+      await assertPublicLanding(page, label);
+      console.log(`smoke ok; public landing ${label}`);
+    } finally {
+      await page.close();
+    }
   }
   const upgradePage = await browser.newPage({ viewport: { width: 390, height: 844 } });
   try {

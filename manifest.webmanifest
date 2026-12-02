@@ -1,7 +1,7 @@
 {
   "name": "Silver Board",
   "short_name": "Silver Board",
-  "description": "Static replay of the 7Ei Silver Board room.",
+  "description": "An AI board of advisors for hard decisions. Join the waitlist.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

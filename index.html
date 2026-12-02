@@ -3,13 +3,36 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <script>
+    (function () {
+      var host = location.hostname;
+      if (host === "localhost" || host === "127.0.0.1") return;
+      document.documentElement.classList.add("public-pending");
+    })();
+  </script>
   <meta name="theme-color" content="#080a0e">
   <meta name="color-scheme" content="dark">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Silver Board">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>Silver Board · 7Ei</title>
+  <title>Silver Board</title>
+  <meta name="description" content="Put a hard decision in front of an AI board of advisors. Named seats debate it. You get one verdict. Join the waitlist.">
+  <link rel="canonical" href="https://arturito7ei.github.io/silver-board-site/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Silver Board">
+  <meta property="og:title" content="Silver Board">
+  <meta property="og:description" content="Put a hard decision in front of an AI board of advisors. Named seats debate it. You get one verdict. Join the waitlist.">
+  <meta property="og:url" content="https://arturito7ei.github.io/silver-board-site/">
+  <meta property="og:image" content="https://arturito7ei.github.io/silver-board-site/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Silver Board. An AI board of advisors for hard decisions.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Silver Board">
+  <meta name="twitter:description" content="Put a hard decision in front of an AI board of advisors. Named seats debate it. You get one verdict. Join the waitlist.">
+  <meta name="twitter:image" content="https://arturito7ei.github.io/silver-board-site/og.png">
+  <meta name="twitter:image:alt" content="Silver Board. An AI board of advisors for hard decisions.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" href="icons/icon-192.png" type="image/png">
@@ -30,6 +53,59 @@
   </script>
 </head>
 <body>
+  <section class="landing" id="landing" tabindex="-1" aria-labelledby="landingTitle">
+    <div class="landing-inner">
+      <p class="landing-kicker">Silver Board</p>
+      <h1 id="landingTitle">Put a hard decision in front of a board.</h1>
+      <p class="landing-lead">Silver Board is an AI board of advisors for founders and operators. You state one decision. Named seats debate it. A Ray Dalio seat chairs the board. You get one verdict.</p>
+      <h2>How it works</h2>
+      <ol class="phases">
+        <li><span>Frame</span> You state the decision and the options.</li>
+        <li><span>Field</span> Each seat speaks from its own view.</li>
+        <li><span>Tensions</span> The board names the conflicts.</li>
+        <li><span>Ratify</span> The seats answer those conflicts.</li>
+        <li><span>Signal</span> The board returns one verdict. One example is PROCEED WITH CONDITIONS.</li>
+      </ol>
+      <div class="landing-cta">
+        <a class="convene" href="#waitlist">Join the waitlist</a>
+        <button type="button" class="ghost" id="watchDemo">Watch a demo sitting</button>
+      </div>
+      <p class="landing-note">The demo is a recorded sitting. It does not call a model.</p>
+      <!-- SOCIAL PROOF: placeholder only. Add a real customer, quote, or metric here when you have one. Do not invent one. -->
+      <form id="waitlistForm" class="waitlist" method="post" action="#">
+        <h2 id="waitlist">Join the waitlist</h2>
+        <p class="landing-note">There is no price on this page. We email you when a seat opens.</p>
+        <div class="hp" aria-hidden="true">
+          <label for="company_website">Website</label>
+          <input id="company_website" name="company_website" type="text" tabindex="-1" autocomplete="off">
+        </div>
+        <label for="waitlistEmail">Email
+          <input id="waitlistEmail" name="email" type="email" required autocomplete="email" inputmode="email">
+        </label>
+        <div class="waitlist-grid">
+          <label for="waitlistName">Name
+            <input id="waitlistName" name="name" type="text" autocomplete="name">
+          </label>
+          <label for="waitlistRole">Role
+            <input id="waitlistRole" name="role" type="text" autocomplete="organization-title">
+          </label>
+        </div>
+        <label for="waitlistCompany">Company
+          <input id="waitlistCompany" name="company" type="text" autocomplete="organization">
+        </label>
+        <label for="waitlistDecision">
+          <span class="field-name">Decision you face <span class="opt-tag">(optional)</span></span>
+          <textarea id="waitlistDecision" name="decision" rows="3"></textarea>
+        </label>
+        <label class="check" for="waitlistConsent">
+          <input id="waitlistConsent" name="consent" type="checkbox" value="yes" required>
+          <span>I agree to receive email about Silver Board.</span>
+        </label>
+        <button class="convene" type="submit">Join the waitlist</button>
+        <p class="form-status" id="waitlistStatus" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+  </section>
   <div class="app-shell">
     <div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>
     <aside class="sidebar collapsed" id="sidebar" aria-label="Sittings">
@@ -85,6 +161,7 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>
           </button>
         </div>
+        <button type="button" class="ghost topbar-waitlist" id="topbarWaitlist" hidden>Join the waitlist</button>
         <ol class="stepper" id="stepper" aria-label="Sitting progress">
           <li data-step="setup">Frame</li>
           <li data-step="opening">Field</li>
@@ -154,7 +231,7 @@
                 <div class="bubble-body">
                   <p class="pulse">The room is open</p>
                   <h2>Bring a decision to the Silver Board</h2>
-                  <p class="waiting-secondary">Type above to open a sitting, or run <code>/silver-board …</code> in Claude Code. The field activates as files land in <code>sessions/</code>.</p>
+                  <p class="waiting-secondary">State a decision above. Or watch a past sitting.</p>
                   <div class="row">
                     <button class="ghost" type="button" id="waitCompose">Replace the seats</button>
                     <button class="ghost" type="button" id="waitHistory">Watch a past sitting</button>
@@ -442,6 +519,8 @@
     <p class="save-msg" id="editorMsg" hidden></p>
   </dialog>
 
+  <script src="site-config.js"></script>
+  <script src="landing.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
