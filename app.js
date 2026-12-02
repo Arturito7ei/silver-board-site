@@ -33,6 +33,8 @@ const state = {
   skip: false,
   speaking: null,
   talkTimer: null,
+  talkFrame: 0,
+  talkGen: 0,
   blinkTimer: null,
   blinkArmed: false,
   geo: {},
@@ -127,7 +129,36 @@ function bindArt(root) {
     for (const img of bust.querySelectorAll("img:not(.base)")) {
       img.addEventListener("error", () => img.remove(), { once: true });
     }
+    primeFrames(bust);
   }
+}
+
+function primeFrames(bust) {
+  for (const img of bust.querySelectorAll("img")) {
+    const go = () => {
+      if (img.dataset.decoded === "1" || typeof img.decode !== "function") return;
+      img.decode().then(() => {
+        img.dataset.decoded = "1";
+      }).catch(() => {});
+    };
+    if (img.complete && img.naturalWidth) go();
+    else img.addEventListener("load", go, { once: true });
+  }
+}
+
+function whenFramesReady(bust) {
+  const imgs = [...bust.querySelectorAll("img")];
+  return Promise.all(imgs.map((img) => {
+    if (img.dataset.decoded === "1" || typeof img.decode !== "function") return Promise.resolve();
+    return img.decode().then(() => {
+      img.dataset.decoded = "1";
+    }).catch(() => {});
+  }));
+}
+
+function frameReady(bust, shape) {
+  const img = bust.querySelector(`img.${shape}`);
+  return !!(img && img.complete && img.naturalWidth);
 }
 
 function loadClientMuted() {
@@ -450,6 +481,9 @@ function clearTalkTimer() {
   clearTimeout(state.talkTimer);
   clearInterval(state.talkTimer);
   state.talkTimer = null;
+  state.talkGen += 1;
+  if (state.talkFrame) cancelAnimationFrame(state.talkFrame);
+  state.talkFrame = 0;
 }
 
 function restBust(bust) {
@@ -464,8 +498,16 @@ function stopTalk() {
 }
 
 /** Stills already on disk: base (mouth closed), mid, open, blink.
+    Speech uses the mouth stills only. The blink photo is a different full frame
+    and reads as a flash if it is cut in mid-sentence. Idle blinks stay separate.
     A later {key}-talk.webm could replace this cycle. No model or network call. */
 const MOUTH_SHAPES = ["mid", "open", "mid", "open", "base", "open", "mid", "open", "mid", "base"];
+
+function mouthHold(shape, rate) {
+  const base = shape === "open" ? 150 : shape === "base" ? 90 : 120;
+  const jitter = Math.round((Math.random() - 0.5) * 24);
+  return Math.max(70, Math.round((base + jitter) / rate));
+}
 
 function startMouth(bust) {
   clearTalkTimer();
@@ -475,25 +517,41 @@ function startMouth(bust) {
     restBust(bust);
     return;
   }
-  let step = 0;
-  const tick = () => {
-    if (!bust.isConnected) return;
+  const gen = state.talkGen;
+  const begin = () => {
+    if (state.talkGen !== gen || !bust.isConnected) return;
     const seat = bust.closest(".seat");
     if (!seat?.classList.contains("speaking") || prefersReducedMotion() || isMuted(seat.dataset.key)) {
       restBust(bust);
       return;
     }
-    const rate = Math.max(0.5, Number(state.speed) || 1);
-    bust.style.setProperty("--talk-rate", String(rate));
-    const blinkNow = step > 0 && step % 8 === 0;
-    const shape = blinkNow ? "blink" : MOUTH_SHAPES[step % MOUTH_SHAPES.length];
-    bust.dataset.shape = shape;
-    const hold = blinkNow ? 110 : shape === "open" ? 140 : shape === "base" ? 85 : 105;
-    const ms = Math.max(60, Math.round((hold + Math.random() * 55) / rate));
-    step += 1;
-    state.talkTimer = setTimeout(tick, ms);
+    let step = 0;
+    let nextAt = 0;
+    const frame = (now) => {
+      if (state.talkGen !== gen) return;
+      if (!bust.isConnected) return;
+      const live = bust.closest(".seat");
+      if (!live?.classList.contains("speaking") || prefersReducedMotion() || isMuted(live.dataset.key)) {
+        restBust(bust);
+        return;
+      }
+      state.talkFrame = requestAnimationFrame(frame);
+      if (now < nextAt) return;
+      let shape = MOUTH_SHAPES[step % MOUTH_SHAPES.length];
+      if (!frameReady(bust, shape)) {
+        const fallback = ["mid", "open", "base"].find((name) => frameReady(bust, name));
+        if (!fallback) return;
+        shape = fallback;
+      }
+      bust.dataset.shape = shape;
+      const rate = Math.max(0.5, Number(state.speed) || 1);
+      bust.style.setProperty("--talk-rate", String(rate));
+      nextAt = now + mouthHold(shape, rate);
+      step += 1;
+    };
+    state.talkFrame = requestAnimationFrame(frame);
   };
-  tick();
+  whenFramesReady(bust).then(begin);
 }
 
 function startIdleBlinks() {
