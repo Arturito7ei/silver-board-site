@@ -46,7 +46,7 @@ const server = http.createServer((req, res) => {
 });
 
 const OLD_CACHE = "silver-board-shell-v3";
-const NEW_CACHE = "silver-board-shell-v5";
+const NEW_CACHE = "silver-board-shell-v6";
 const OLD_SW = `
 const CACHE = ${JSON.stringify(OLD_CACHE)};
 self.addEventListener("install", (event) => {
@@ -105,9 +105,11 @@ async function assertSpeakingMouth(page, label) {
   const seen = await page.evaluate(async () => {
     const shapes = new Set();
     let mouthVisible = false;
-    let blinkCovering = false;
+    let samples = 0;
+    let bad = 0;
+    let example = null;
     const start = performance.now();
-    while (performance.now() - start < 1500) {
+    while (performance.now() - start < 1200) {
       const bust = document.querySelector(".seat.speaking .bust");
       if (!bust) break;
       const shape = bust.dataset.shape || "base";
@@ -116,15 +118,34 @@ async function assertSpeakingMouth(page, label) {
         const img = bust.querySelector(`img.${name}`);
         return img ? Number(getComputedStyle(img).opacity) : 0;
       };
-      if ((shape === "open" || shape === "mid") && opacity(shape) >= 0.85 && opacity("blink") <= 0.2) mouthVisible = true;
-      if ((shape === "open" || shape === "mid") && opacity("blink") > 0.35) blinkCovering = true;
-      await new Promise((resolve) => setTimeout(resolve, 30));
+      const frames = {
+        base: opacity("base"),
+        open: opacity("open"),
+        mid: opacity("mid"),
+        blink: opacity("blink"),
+      };
+      const full = Object.values(frames).filter((value) => value >= 0.99).length;
+      const partial = Object.values(frames).some((value) => value > 0.02 && value < 0.98);
+      samples += 1;
+      if (full !== 1 || partial) {
+        bad += 1;
+        example = example || { shape, frames };
+      }
+      if ((shape === "open" || shape === "mid") && frames[shape] >= 0.99 && frames.blink <= 0.01) mouthVisible = true;
+      await new Promise((resolve) => requestAnimationFrame(resolve));
     }
-    return { shapes: [...shapes], mouthVisible, blinkCovering, speaking: !!document.querySelector(".seat.speaking") };
+    return {
+      shapes: [...shapes],
+      mouthVisible,
+      samples,
+      bad,
+      example,
+      speaking: !!document.querySelector(".seat.speaking"),
+    };
   });
   if (!seen.speaking) throw new Error(`${label}: speaking state never became active`);
-  if (seen.blinkCovering || !seen.mouthVisible) {
-    throw new Error(`${label}: speaking seat did not show an open mouth over closed eyes: ${JSON.stringify(seen)}`);
+  if (!seen.mouthVisible || seen.bad) {
+    throw new Error(`${label}: speaking seat must show one fully visible mouth frame at every sample: ${JSON.stringify(seen)}`);
   }
 }
 
