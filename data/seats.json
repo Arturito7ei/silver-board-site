@@ -13,12 +13,12 @@
     "color": "#d7dde6"
   },
   "defaultSeats": [
+    "musk",
+    "bezos",
     "buffett",
     "suntzu",
-    "bezos",
-    "jensen",
-    "musk",
-    "suntzu"
+    "tesla",
+    "aurelius"
   ],
   "advisors": [
     {
