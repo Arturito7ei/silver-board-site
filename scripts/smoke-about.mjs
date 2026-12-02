@@ -46,7 +46,7 @@ const server = http.createServer((req, res) => {
 });
 
 const OLD_CACHE = "silver-board-shell-v3";
-const NEW_CACHE = "silver-board-shell-v8";
+const NEW_CACHE = "silver-board-shell-v9";
 const OLD_SW = `
 const CACHE = ${JSON.stringify(OLD_CACHE)};
 self.addEventListener("install", (event) => {
@@ -285,9 +285,57 @@ async function assertPublicLanding(page, label) {
     throw new Error(`${label}: public landing chrome is wrong: ${JSON.stringify(hiddenBits)}`);
   }
   if (hiddenBits.overflow) throw new Error(`${label}: landing overflows sideways`);
+  const formShape = await page.evaluate(() => {
+    const form = document.getElementById("waitlistForm");
+    const shown = [...form.querySelectorAll("input, textarea, select")]
+      .filter((el) => !el.closest(".hp"))
+      .map((el) => ({
+        name: el.name,
+        type: el.type,
+        required: el.required,
+        auto: el.getAttribute("autocomplete"),
+      }));
+    const honey = form.querySelector("[name=company_website]");
+    const trap = honey ? honey.closest(".hp") : null;
+    const rect = trap ? trap.getBoundingClientRect() : null;
+    return {
+      shown,
+      honey: trap ? { w: rect.width, h: rect.height, tab: honey.tabIndex } : null,
+      removed: ["waitlistName", "waitlistRole", "waitlistCompany", "waitlistDecision"].filter((id) => document.getElementById(id)),
+    };
+  });
+  const expectFields = [
+    ["first_name", "text", "given-name"],
+    ["last_name", "text", "family-name"],
+    ["mobile", "tel", "tel"],
+    ["email", "email", "email"],
+    ["consent", "checkbox", null],
+  ];
+  const gotFields = formShape.shown.map((field) => `${field.name}:${field.type}:${field.auto}:${field.required}`).join(",");
+  const wantFields = expectFields.map(([name, type, auto]) => `${name}:${type}:${auto}:true`).join(",");
+  if (gotFields !== wantFields || formShape.removed.length) {
+    throw new Error(`${label}: waitlist fields changed: ${JSON.stringify(formShape)}`);
+  }
+  if (!formShape.honey || formShape.honey.w > 2 || formShape.honey.h > 2) {
+    throw new Error(`${label}: honeypot should stay hidden: ${JSON.stringify(formShape.honey)}`);
+  }
+  await page.waitForFunction(() => document.getElementById("waitlistForm")?.noValidate === true);
+  await page.locator("#waitlistFirst").fill("Ada");
+  await page.locator("#waitlistLast").fill("Lovelace");
+  await page.locator("#waitlistMobile").fill("+41790000000");
   await page.locator("#waitlistEmail").fill("ada@example.com");
-  await page.locator("#waitlistName").fill("Ada");
+  await page.locator("#waitlistForm button[type=submit]").click();
+  const blocked = ((await page.locator("#waitlistError").textContent()) || "").trim();
+  if (!/tick the box to agree/i.test(blocked) || !/without that consent/i.test(blocked)) {
+    throw new Error(`${label}: unticked consent did not show a clear error: ${blocked}`);
+  }
+  const earlyStatus = ((await page.locator("#waitlistStatus").textContent()) || "").trim();
+  if (/not open yet|on the list|could not send/i.test(earlyStatus)) {
+    throw new Error(`${label}: unticked consent still submitted: ${earlyStatus}`);
+  }
   await page.locator("#waitlistConsent").check();
+  const cleared = ((await page.locator("#waitlistError").textContent()) || "").trim();
+  if (cleared) throw new Error(`${label}: consent error stayed after ticking: ${cleared}`);
   await page.locator("#waitlistForm button[type=submit]").click();
   const status = (await page.locator("#waitlistStatus").textContent()) || "";
   if (!/not open yet/i.test(status) || !/did not send/i.test(status)) {
@@ -302,6 +350,42 @@ async function assertPublicLanding(page, label) {
   if (settingsAfter) throw new Error(`${label}: settings stayed visible after the demo opened`);
   await assertDefaultTable(page, `${label} demo`);
   await assertSpeakingMouth(page, `${label} demo`);
+}
+
+async function assertTerms(page, label) {
+  await page.goto(`${origin}/terms.html`, { waitUntil: "domcontentloaded" });
+  const text = await page.locator("body").innerText();
+  const html = await page.content();
+  for (const needle of [
+    "Draft, pending legal review",
+    "to the maximum extent permitted by applicable law",
+    "to the extent permitted by law",
+    "Code of Obligations, Article 100",
+    "intent or gross negligence",
+    "death or personal injury",
+    "entertainment and informational purposes only",
+    "not financial, investment, legal, tax, or other professional advice",
+    "AI-generated simulations inspired by public figures",
+    "not affiliated with, endorsed by, or sponsored by",
+    "governed by Swiss law",
+    "[OPERATOR_NAME]",
+    "[ADDRESS]",
+    "[CONTACT_EMAIL]",
+    "[RETENTION]",
+    "[FORM_PROCESSOR]",
+    "Privacy notice",
+    "withdraw your consent",
+  ]) {
+    if (!text.includes(needle)) throw new Error(`${label}: terms page is missing "${needle}"`);
+  }
+  if (!html.includes("<!-- Draft, pending legal review -->")) {
+    throw new Error(`${label}: terms page is missing the draft HTML comment`);
+  }
+  if (/fictional/i.test(text)) throw new Error(`${label}: terms page must not call the personas fictional`);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
+  if (overflow) throw new Error(`${label}: terms page overflows sideways`);
+  const back = page.locator("footer a[href='index.html']");
+  if (!(await back.isVisible())) throw new Error(`${label}: terms page is missing the footer link home`);
 }
 
 async function assertUpgrade(page) {
@@ -388,6 +472,13 @@ try {
   }
   const upgradePage = await browser.newPage({ viewport: { width: 390, height: 844 } });
   try {
+    await assertTerms(upgradePage, "390x844 terms");
+    await upgradePage.setViewportSize({ width: 900, height: 1100 });
+    await assertTerms(upgradePage, "900x1100 terms");
+    await upgradePage.setViewportSize({ width: 1440, height: 900 });
+    await assertTerms(upgradePage, "1440x900 terms");
+    console.log("smoke ok; terms page at 390, 900, and 1440");
+    await upgradePage.setViewportSize({ width: 390, height: 844 });
     await assertUpgrade(upgradePage);
     console.log(`smoke ok; ${OLD_CACHE} replaced by ${NEW_CACHE} without hanging`);
   } finally {

@@ -23,7 +23,7 @@ jobs:
           node-version: 22
 
       - name: Validate HTML
-        run: npx --yes html-validate@9.7.1 --config .htmlvalidate.json index.html
+        run: npx --yes html-validate@9.7.1 --config .htmlvalidate.json index.html terms.html
 
       - name: Parse service worker
         run: node --check sw.js

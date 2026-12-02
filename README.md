@@ -12,3 +12,5 @@ Nothing is signed up yet. Edit `site-config.js` only:
 
 - `FORM_ENDPOINT` — set the HTTPS URL of a static form service (or a `mailto:` URL). `REPLACE_ME` sends nothing.
 - `ANALYTICS_SRC` and `ANALYTICS_DOMAIN` — leave both empty. No analytics script loads until both are set. Use a cookieless script.
+
+The waitlist asks for first name, last name, mobile number, and email. All four are required, and the consent box must be ticked or the form does not send. A hidden honeypot field stays in the form to catch spam. `terms.html` is the draft terms, disclaimer, and privacy notice. Replace every `[PLACEHOLDER]` and have a lawyer review that page before you rely on it.

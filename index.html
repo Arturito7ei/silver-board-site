@@ -74,36 +74,40 @@
       <!-- SOCIAL PROOF: placeholder only. Add a real customer, quote, or metric here when you have one. Do not invent one. -->
       <form id="waitlistForm" class="waitlist" method="post" action="#">
         <h2 id="waitlist">Join the waitlist</h2>
-        <p class="landing-note">There is no price on this page. We email you when a seat opens.</p>
+        <p class="landing-note">There is no price on this page. We contact you by email or mobile when a seat opens.</p>
         <div class="hp" aria-hidden="true">
           <label for="company_website">Website</label>
           <input id="company_website" name="company_website" type="text" tabindex="-1" autocomplete="off">
         </div>
-        <label for="waitlistEmail">Email
-          <input id="waitlistEmail" name="email" type="email" required autocomplete="email" inputmode="email">
-        </label>
         <div class="waitlist-grid">
-          <label for="waitlistName">Name
-            <input id="waitlistName" name="name" type="text" autocomplete="name">
+          <label for="waitlistFirst">First name
+            <input id="waitlistFirst" name="first_name" type="text" autocomplete="given-name" autocapitalize="words" required>
           </label>
-          <label for="waitlistRole">Role
-            <input id="waitlistRole" name="role" type="text" autocomplete="organization-title">
+          <label for="waitlistLast">Last name
+            <input id="waitlistLast" name="last_name" type="text" autocomplete="family-name" autocapitalize="words" required>
           </label>
         </div>
-        <label for="waitlistCompany">Company
-          <input id="waitlistCompany" name="company" type="text" autocomplete="organization">
+        <label for="waitlistMobile">Mobile number
+          <input id="waitlistMobile" name="mobile" type="tel" autocomplete="tel" inputmode="tel" required>
         </label>
-        <label for="waitlistDecision">
-          <span class="field-name">Decision you face <span class="opt-tag">(optional)</span></span>
-          <textarea id="waitlistDecision" name="decision" rows="3"></textarea>
+        <label for="waitlistEmail">Email
+          <input id="waitlistEmail" name="email" type="email" autocomplete="email" inputmode="email" required>
         </label>
-        <label class="check" for="waitlistConsent">
-          <input id="waitlistConsent" name="consent" type="checkbox" value="yes" required>
-          <span>I agree to receive email about Silver Board.</span>
-        </label>
+        <div class="consent">
+          <input id="waitlistConsent" name="consent" type="checkbox" value="yes" required aria-invalid="false" aria-describedby="waitlistError">
+          <p class="consent-copy">
+            <label for="waitlistConsent">I agree that <span class="legal-placeholder">[OPERATOR_NAME]</span> may use my first name, last name, mobile number and email address to add me to the Silver Board waitlist and to send me product updates by email and by mobile (SMS or messaging). I can withdraw this consent at any time by contacting <span class="legal-placeholder">[CONTACT_EMAIL]</span>.</label>
+            Read the <a href="terms.html#privacy">Privacy notice</a> and the <a href="terms.html">Terms</a>.
+          </p>
+        </div>
+        <p class="form-error" id="waitlistError" role="alert"></p>
         <button class="convene" type="submit">Join the waitlist</button>
         <p class="form-status" id="waitlistStatus" role="status" aria-live="polite"></p>
       </form>
+      <footer class="site-footer">
+        <a href="terms.html">Terms</a>
+        <a href="terms.html#privacy">Privacy notice</a>
+      </footer>
     </div>
   </section>
   <div class="app-shell">

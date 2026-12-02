@@ -78,6 +78,7 @@ function collectCssUrls(rel) {
 checkManifest();
 collectHtmlAttrs("index.html");
 collectQuoted("index.html");
+if (fs.existsSync(path.join(root, "terms.html"))) collectHtmlAttrs("terms.html");
 collectQuoted("sw.js");
 collectQuoted("app.js");
 if (fs.existsSync(path.join(root, "styles.css"))) collectCssUrls("styles.css");
@@ -117,8 +118,62 @@ for (const needle of [
   'id="watchDemo"',
   'id="waitlistForm"',
   'name="company_website"',
+  'autocomplete="given-name"',
+  'autocomplete="family-name"',
+  'autocomplete="tel"',
+  'autocomplete="email"',
+  'id="waitlistConsent"',
+  'href="terms.html"',
+  'href="terms.html#privacy"',
 ]) {
   if (!page.includes(needle)) errors.push(`index.html is missing ${needle}`);
+}
+for (const banned of [
+  'id="waitlistName"',
+  'id="waitlistRole"',
+  'id="waitlistCompany"',
+  'id="waitlistDecision"',
+  'name="decision"',
+  'name="role"',
+]) {
+  if (page.includes(banned)) errors.push(`index.html still has removed field ${banned}`);
+}
+if (!isFile("terms.html")) {
+  errors.push("terms.html is missing");
+} else {
+  const terms = read("terms.html");
+  if (!terms.includes("<!-- Draft, pending legal review -->")) {
+    errors.push("terms.html is missing the draft HTML comment");
+  }
+  for (const needle of [
+    "Draft, pending legal review",
+    "Arturito / 7Ei",
+    "to the maximum extent permitted by applicable law",
+    "to the extent permitted by law",
+    "Article 100",
+    "intent or gross negligence",
+    "death or personal injury",
+    "entertainment and informational purposes only",
+    "AI-generated simulations inspired by public figures",
+    "not affiliated with, endorsed by, or sponsored by",
+    "Swiss law",
+    "[OPERATOR_NAME]",
+    "[ADDRESS]",
+    "[CONTACT_EMAIL]",
+    "[RETENTION]",
+    "[FORM_PROCESSOR]",
+    'id="privacy"',
+  ]) {
+    if (!terms.includes(needle)) errors.push(`terms.html is missing ${needle}`);
+  }
+  if (/fictional/i.test(terms)) errors.push("terms.html must not call the personas fictional");
+}
+const worker = read("sw.js");
+if (!worker.includes('const CACHE = "silver-board-shell-v9"')) {
+  errors.push("service worker cache is not silver-board-shell-v9");
+}
+if (!read("scripts/smoke-about.mjs").includes('const NEW_CACHE = "silver-board-shell-v9"')) {
+  errors.push("smoke test NEW_CACHE is not silver-board-shell-v9");
 }
 if (isFile("site-config.js")) {
   const cfg = read("site-config.js");
