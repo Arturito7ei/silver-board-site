@@ -46,7 +46,7 @@ const server = http.createServer((req, res) => {
 });
 
 const OLD_CACHE = "silver-board-shell-v3";
-const NEW_CACHE = "silver-board-shell-v4";
+const NEW_CACHE = "silver-board-shell-v5";
 const OLD_SW = `
 const CACHE = ${JSON.stringify(OLD_CACHE)};
 self.addEventListener("install", (event) => {
@@ -68,8 +68,93 @@ const browser = await chromium.launch({
   args: ["--no-sandbox"],
 });
 
+function bustOpacityScript() {
+  const bust = document.querySelector(".seat:not(.speaking) .bust.has-art") || document.querySelector(".bust.has-art");
+  if (!bust) return null;
+  const opacity = (name) => {
+    const img = bust.querySelector(`img.${name}`);
+    return img ? Number(getComputedStyle(img).opacity) : null;
+  };
+  return {
+    shape: bust.dataset.shape || "",
+    base: opacity("base"),
+    open: opacity("open"),
+    mid: opacity("mid"),
+    blink: opacity("blink"),
+  };
+}
+
+async function assertIdleEyesOpen(page, label) {
+  await page.waitForFunction(() => document.querySelectorAll(".bust.has-art").length >= 7, { timeout: 8000 });
+  const idle = await page.evaluate(bustOpacityScript);
+  const hidden = (value) => value != null && value <= 0.05;
+  if (!idle || idle.shape !== "base" || !(idle.base >= 0.95) || !hidden(idle.blink) || !hidden(idle.open) || !hidden(idle.mid)) {
+    throw new Error(`${label}: idle seat should rest with eyes open (base only): ${JSON.stringify(idle)}`);
+  }
+}
+
+async function playDemo(page) {
+  await page.evaluate(async () => {
+    const data = await fetch("/api/sessions/2026-10-22-example-strengths-augmented-board").then((res) => res.json());
+    enqueueEvents(data.events || [], true);
+  });
+}
+
+async function assertSpeakingMouth(page, label) {
+  await page.waitForSelector(".seat.speaking .bust", { timeout: 8000 });
+  const seen = await page.evaluate(async () => {
+    const shapes = new Set();
+    let mouthVisible = false;
+    let blinkCovering = false;
+    const start = performance.now();
+    while (performance.now() - start < 1500) {
+      const bust = document.querySelector(".seat.speaking .bust");
+      if (!bust) break;
+      const shape = bust.dataset.shape || "base";
+      shapes.add(shape);
+      const opacity = (name) => {
+        const img = bust.querySelector(`img.${name}`);
+        return img ? Number(getComputedStyle(img).opacity) : 0;
+      };
+      if ((shape === "open" || shape === "mid") && opacity(shape) >= 0.85 && opacity("blink") <= 0.2) mouthVisible = true;
+      if ((shape === "open" || shape === "mid") && opacity("blink") > 0.35) blinkCovering = true;
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    }
+    return { shapes: [...shapes], mouthVisible, blinkCovering, speaking: !!document.querySelector(".seat.speaking") };
+  });
+  if (!seen.speaking) throw new Error(`${label}: speaking state never became active`);
+  if (seen.blinkCovering || !seen.mouthVisible) {
+    throw new Error(`${label}: speaking seat did not show an open mouth over closed eyes: ${JSON.stringify(seen)}`);
+  }
+}
+
+async function assertReducedMotionStill(page, label) {
+  const streamStarted = page.waitForRequest((req) => req.url().includes("/api/stream/"), { timeout: 8000 });
+  await page.goto(`${origin}/`, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => document.querySelectorAll(".bust.has-art").length >= 7, { timeout: 8000 });
+  await streamStarted;
+  await assertIdleEyesOpen(page, label);
+  await playDemo(page);
+  await page.waitForSelector(".seat.speaking", { timeout: 8000 });
+  const seen = await page.evaluate(async () => {
+    const shapes = new Set();
+    const start = performance.now();
+    while (performance.now() - start < 700) {
+      const bust = document.querySelector(".seat.speaking .bust");
+      if (bust) shapes.add(bust.dataset.shape || "base");
+      await new Promise((resolve) => setTimeout(resolve, 40));
+    }
+    const blink = document.querySelector(".seat.speaking .bust img.blink");
+    return { shapes: [...shapes], blink: blink ? Number(getComputedStyle(blink).opacity) : null };
+  });
+  if (seen.shapes.some((shape) => shape !== "base") || !(seen.blink <= 0.05)) {
+    throw new Error(`${label}: reduced motion should keep eyes open and still: ${JSON.stringify(seen)}`);
+  }
+}
+
 async function assertPopulated(page, label) {
   const started = Date.now();
+  const streamStarted = page.waitForRequest((req) => req.url().includes("/api/stream/"), { timeout: 8000 });
   await page.goto(`${origin}/`, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(
     async () => {
@@ -80,6 +165,10 @@ async function assertPopulated(page, label) {
   );
   if (Date.now() - started > 5000) throw new Error(`${label}: service worker activated too late`);
   await page.waitForFunction(() => document.querySelectorAll(".seat").length >= 7, { timeout: 5000 });
+  await streamStarted;
+  await assertIdleEyesOpen(page, label);
+  await playDemo(page);
+  await assertSpeakingMouth(page, label);
   await page.getByRole("button", { name: "About these advisors" }).click();
   const close = page.locator("#aboutClose");
   await close.waitFor({ state: "visible", timeout: 2000 });
@@ -158,6 +247,18 @@ try {
     } finally {
       await page.close();
     }
+  }
+  const stillPage = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  try {
+    await stillPage.emulateMedia({ reducedMotion: "reduce" });
+    await assertReducedMotionStill(stillPage, "390x844 reduced-motion");
+    console.log("smoke ok; reduced motion keeps the speaking seat still with eyes open");
+  } finally {
+    await stillPage.close();
   }
   const upgradePage = await browser.newPage({ viewport: { width: 390, height: 844 } });
   try {

@@ -34,6 +34,7 @@ const state = {
   speaking: null,
   talkTimer: null,
   blinkTimer: null,
+  blinkArmed: false,
   geo: {},
   writable: false,
   disclaimer: "",
@@ -441,11 +442,119 @@ function moveSpot(key) {
   spot.classList.add("on");
 }
 
-function stopTalk() {
+function prefersReducedMotion() {
+  return matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function clearTalkTimer() {
+  clearTimeout(state.talkTimer);
   clearInterval(state.talkTimer);
-  clearInterval(state.blinkTimer);
-  state.talkTimer = state.blinkTimer = null;
-  for (const bust of document.querySelectorAll(".bust")) bust.dataset.shape = "base";
+  state.talkTimer = null;
+}
+
+function restBust(bust) {
+  if (!bust || bust.dataset.blinking === "1") return;
+  bust.dataset.shape = "base";
+  bust.style.removeProperty("--talk-rate");
+}
+
+function stopTalk() {
+  clearTalkTimer();
+  for (const bust of document.querySelectorAll(".bust")) restBust(bust);
+}
+
+/** Stills already on disk: base (mouth closed), mid, open, blink.
+    A later {key}-talk.webm could replace this cycle. No model or network call. */
+const MOUTH_SHAPES = ["mid", "open", "mid", "open", "base", "open", "mid", "open", "mid", "base"];
+
+function startMouth(bust) {
+  clearTalkTimer();
+  if (!bust) return;
+  bust.dataset.blinking = "";
+  if (prefersReducedMotion() || isMuted(bust.closest(".seat")?.dataset.key)) {
+    restBust(bust);
+    return;
+  }
+  let step = 0;
+  const tick = () => {
+    if (!bust.isConnected) return;
+    const seat = bust.closest(".seat");
+    if (!seat?.classList.contains("speaking") || prefersReducedMotion() || isMuted(seat.dataset.key)) {
+      restBust(bust);
+      return;
+    }
+    const rate = Math.max(0.5, Number(state.speed) || 1);
+    bust.style.setProperty("--talk-rate", String(rate));
+    const blinkNow = step > 0 && step % 8 === 0;
+    const shape = blinkNow ? "blink" : MOUTH_SHAPES[step % MOUTH_SHAPES.length];
+    bust.dataset.shape = shape;
+    const hold = blinkNow ? 110 : shape === "open" ? 140 : shape === "base" ? 85 : 105;
+    const ms = Math.max(60, Math.round((hold + Math.random() * 55) / rate));
+    step += 1;
+    state.talkTimer = setTimeout(tick, ms);
+  };
+  tick();
+}
+
+function startIdleBlinks() {
+  if (state.blinkArmed || prefersReducedMotion()) return;
+  state.blinkArmed = true;
+  const loop = () => {
+    state.blinkTimer = setTimeout(() => {
+      state.blinkTimer = null;
+      if (!state.blinkArmed) return;
+      if (prefersReducedMotion() || document.hidden) {
+        loop();
+        return;
+      }
+      const candidates = [...document.querySelectorAll(".seat:not(.speaking) .bust.has-art")].filter(
+        (bust) => bust.dataset.shape === "base" && bust.querySelector("img.blink"),
+      );
+      const bust = candidates[Math.floor(Math.random() * candidates.length)];
+      if (!bust) {
+        loop();
+        return;
+      }
+      bust.dataset.blinking = "1";
+      bust.dataset.shape = "blink";
+      setTimeout(() => {
+        bust.dataset.blinking = "";
+        if (!bust.isConnected) {
+          loop();
+          return;
+        }
+        if (!bust.closest(".seat")?.classList.contains("speaking")) bust.dataset.shape = "base";
+        loop();
+      }, 120 + Math.random() * 40);
+    }, 3200 + Math.random() * 3400);
+  };
+  loop();
+}
+
+function stopIdleBlinks() {
+  state.blinkArmed = false;
+  clearTimeout(state.blinkTimer);
+  state.blinkTimer = null;
+}
+
+function bindMotionPreference() {
+  const mq = matchMedia("(prefers-reduced-motion: reduce)");
+  const apply = () => {
+    if (mq.matches) {
+      stopIdleBlinks();
+      clearTalkTimer();
+      for (const bust of document.querySelectorAll(".bust")) {
+        bust.dataset.blinking = "";
+        bust.dataset.shape = "base";
+        bust.style.removeProperty("--talk-rate");
+      }
+      return;
+    }
+    startIdleBlinks();
+    if (state.speaking) startMouth(document.querySelector(`#seat-${state.speaking} .bust`));
+  };
+  mq.addEventListener?.("change", apply);
+  apply();
 }
 
 function markSpeaking(seat) {
@@ -457,15 +566,10 @@ function markSpeaking(seat) {
   if ($("stage")?.classList.contains("roster-carousel")) {
     document.getElementById(`seat-${seat}`)?.scrollIntoView({ inline: "center", block: "nearest" });
   }
-  stopTalk();
   const bust = document.querySelector(`#seat-${seat} .bust`);
-  if (bust?.classList.contains("has-art")) {
-    let i = 0;
-    const cycle = ["open", "mid", "open", "base"];
-    state.talkTimer = setInterval(() => {
-      bust.dataset.shape = cycle[i++ % cycle.length];
-    }, 180);
-  }
+  if (bust) bust.dataset.blinking = "";
+  stopTalk();
+  if (!isMuted(seat)) startMouth(bust);
 }
 
 function setStep(step, label) {
@@ -2408,6 +2512,8 @@ async function boot() {
   });
 
   $("queryInput").placeholder = COMPOSER_PLACEHOLDER;
+
+  bindMotionPreference();
 
   const sess = await refreshSessions();
   const live = sess.live || sess.running;
