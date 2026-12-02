@@ -46,7 +46,7 @@ const server = http.createServer((req, res) => {
 });
 
 const OLD_CACHE = "silver-board-shell-v3";
-const NEW_CACHE = "silver-board-shell-v7";
+const NEW_CACHE = "silver-board-shell-v8";
 const OLD_SW = `
 const CACHE = ${JSON.stringify(OLD_CACHE)};
 self.addEventListener("install", (event) => {
@@ -297,9 +297,10 @@ async function assertPublicLanding(page, label) {
   await page.waitForFunction(() => document.querySelectorAll(".seat").length >= 7, { timeout: 8000 });
   await page.locator("#watchDemo").click();
   await page.waitForSelector("#landing", { state: "hidden", timeout: 5000 });
-  await page.waitForSelector(".seat", { state: "visible", timeout: 5000 });
+  await page.waitForSelector(".seat.speaking", { state: "visible", timeout: 8000 });
   const settingsAfter = await page.locator("#settingsBtn").isVisible();
   if (settingsAfter) throw new Error(`${label}: settings stayed visible after the demo opened`);
+  await assertDefaultTable(page, `${label} demo`);
   await assertSpeakingMouth(page, `${label} demo`);
 }
 
@@ -370,6 +371,7 @@ try {
   const publicViews = [
     ["390x844 public", 390, 844, true],
     ["884x1104 public", 884, 1104, false],
+    ["1440x900 public", 1440, 900, false],
   ];
   for (const [label, width, height, mobile] of publicViews) {
     const page = await browser.newPage({
