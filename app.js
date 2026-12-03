@@ -379,9 +379,9 @@ function isRoster() {
 
 function muteIcon(muted) {
   if (muted) {
-    return `<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9H4zm12.2.8-1.4 1.4a2.5 2.5 0 0 1 0 2.6l1.4 1.4a4.5 4.5 0 0 0 0-5.4zM3 3.7 19.3 20l1.1-1.1L4.1 2.6 3 3.7z"/></svg>`;
+    return `<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9H4zm12.2.8-1.4 1.4a2.5 2.5 0 0 1 0 2.6l1.4 1.4a4.5 4.5 0 0 0 0-5.4zM3 3.7 19.3 20l1.1-1.1L4.1 2.6 3 3.7z"/></svg>`;
   }
-  return `<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9H4zm11.5 3a4.5 4.5 0 0 1-2.5 4.05v-2.2a2.5 2.5 0 0 0 0-3.7v-2.2A4.5 4.5 0 0 1 15.5 12z"/></svg>`;
+  return `<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9H4zm11.5 3a4.5 4.5 0 0 1-2.5 4.05v-2.2a2.5 2.5 0 0 0 0-3.7v-2.2A4.5 4.5 0 0 1 15.5 12z"/></svg>`;
 }
 
 function layoutStage() {
