@@ -1,7 +1,7 @@
 /* Static shell for GitHub Pages. Paths are relative to this file so a project
    subpath (…/silver-board-site/) works without a root-absolute URL.
    Shell files are network-first so an installed PWA leaves an old cache. */
-const CACHE = "silver-board-shell-v11";
+const CACHE = "silver-board-shell-v12";
 const SHELL = [
   "./",
   "./index.html",
