@@ -2591,3 +2591,21 @@ body.form-open { overflow: hidden; }
   }
   dialog.sheet .sheet-form { padding-bottom: 1.2rem; }
 }
+
+/* Desktop table view only (the carousel breakpoint is max-width: 1100px,
+   or short landscape). Keep portraits and their name cards in front of
+   the table. The board-speaks panel and replay bar stay above both. */
+@media (min-width: 1101px) and (min-height: 561px) {
+  .table {
+    z-index: 4;
+  }
+  .table-totem {
+    z-index: 5;
+  }
+  /* Soften where a bust meets the tabletop. Nameplates sit outside .bust,
+     so the name, status, and Mute control stay sharp. */
+  .seat .bust {
+    -webkit-mask-image: linear-gradient(to bottom, #000 78%, rgba(0, 0, 0, 0.55) 90%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 78%, rgba(0, 0, 0, 0.55) 90%, transparent 100%);
+  }
+}
