@@ -37,8 +37,8 @@ function trackLanding(name) {
   if (typeof window.plausible === "function") window.plausible(name);
 }
 
-const WAITLIST_FIELDS = ["first_name", "last_name", "mobile", "email", "consent"];
-const INTEREST_FIELDS = ["first_name", "last_name", "mobile", "email", "interest_type", "consent"];
+const WAITLIST_FIELDS = ["form", "first_name", "last_name", "mobile", "email", "consent"];
+const INTEREST_FIELDS = ["form", "first_name", "last_name", "mobile", "email", "interest_type", "consent"];
 const WAITLIST_CONSENT_ERROR = "Tick the box to agree before joining. We will not add you to the waitlist without that consent.";
 const INTEREST_CONSENT_ERROR = "Tick the box to agree before sending. We will not send your details without that consent.";
 const WAITLIST_CLOSED = "The waitlist is not open yet. We did not send your details.";

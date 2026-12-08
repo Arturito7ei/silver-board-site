@@ -1,0 +1,7 @@
+{
+  "functions": {
+    "api/signup.mjs": {
+      "maxDuration": 15
+    }
+  }
+}

@@ -34,6 +34,9 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
+      - name: Test signup function
+        run: npm test
+
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
