@@ -107,6 +107,7 @@
 
     <dialog class="sheet" id="interest" aria-labelledby="interest-title">
       <form id="interestForm" class="sheet-form" method="post" action="#">
+        <input type="hidden" name="form" value="interest">
         <p class="sheet-kicker">Contact</p>
         <h2 id="interest-title">Express your interest</h2>
         <p class="form-lead">Tell us how we should contact you. This is not a beta request.</p>
@@ -154,6 +155,7 @@
 
     <dialog class="sheet" id="beta" aria-labelledby="beta-title">
       <form id="waitlistForm" class="sheet-form" method="post" action="#">
+        <input type="hidden" name="form" value="beta">
         <p class="sheet-kicker">First beta batch</p>
         <h2 id="beta-title">Beta / early access</h2>
         <p class="form-lead">Batch size: <span class="legal-placeholder">[BATCH_SIZE]</span>. Start date: <span class="legal-placeholder">[START_DATE]</span>. These are placeholders. No number is set.</p>
