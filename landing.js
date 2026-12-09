@@ -43,12 +43,34 @@ const WAITLIST_CONSENT_ERROR = "Tick the box to agree before joining. We will no
 const INTEREST_CONSENT_ERROR = "Tick the box to agree before sending. We will not send your details without that consent.";
 const WAITLIST_CLOSED = "The waitlist is not open yet. We did not send your details.";
 const INTEREST_CLOSED = "The interest form is not open yet. We did not send your details.";
+const SEND_ERROR = "We could not send the form. Try again later.";
+const RATE_ERROR = "Too many attempts. Wait a minute and try again.";
 
 let sheetOpener = null;
 
 function setFormText(id, text) {
   const node = document.getElementById(id);
   if (node) node.textContent = text || "";
+}
+
+function revealFormMessage(id) {
+  const node = document.getElementById(id);
+  const dialog = node && node.closest("dialog");
+  if (!node || !node.textContent || !dialog) return;
+  const pad = 12;
+  const nodeBox = node.getBoundingClientRect();
+  const dialogBox = dialog.getBoundingClientRect();
+  const pastBottom = nodeBox.bottom - (dialogBox.bottom - pad);
+  const pastTop = dialogBox.top + pad - nodeBox.top;
+  if (pastBottom > 0) dialog.scrollBy(0, pastBottom);
+  else if (pastTop > 0) dialog.scrollBy(0, -pastTop);
+}
+
+function showFormMessage(id, text) {
+  setFormText(id, text);
+  revealFormMessage(id);
+  if (typeof requestAnimationFrame !== "function") return;
+  requestAnimationFrame(() => requestAnimationFrame(() => revealFormMessage(id)));
 }
 
 function consentBox(form) {
@@ -68,10 +90,10 @@ function consentIsChecked(form, message) {
 
 function formPayload(form, fields) {
   const data = new FormData(form);
-  const body = new FormData();
+  const body = new URLSearchParams();
   for (const key of fields) {
     const value = data.get(key);
-    body.append(key, value == null ? "" : String(value).trim());
+    body.set(key, value == null ? "" : String(value).trim());
   }
   return body;
 }
@@ -96,16 +118,34 @@ async function submitNamedForm(form, endpoint, fields, copy) {
     setFormText(copy.statusId, copy.mailto);
     return;
   }
-  const response = await fetch(endpoint, {
-    method: "POST",
-    body: formPayload(form, fields),
-    headers: { Accept: "application/json" },
-    mode: "cors",
-    credentials: "omit",
-  });
-  if (!response.ok) throw new Error(String(response.status));
+  let response;
+  try {
+    response = await fetch(endpoint, {
+      method: "POST",
+      body: formPayload(form, fields).toString(),
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      mode: "cors",
+      credentials: "omit",
+      signal: typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+        ? AbortSignal.timeout(15000)
+        : undefined,
+    });
+  } catch {
+    const failure = new Error("network");
+    failure.status = 0;
+    throw failure;
+  }
+  if (!response.ok) {
+    const failure = new Error(String(response.status));
+    failure.status = response.status;
+    throw failure;
+  }
   form.reset();
-  setFormText(copy.statusId, copy.success);
+  setFormText(copy.errorId, "");
+  showFormMessage(copy.statusId, copy.success);
 }
 
 function bindNamedForm(form, endpoint, fields, copy) {
@@ -142,13 +182,32 @@ function bindNamedForm(form, endpoint, fields, copy) {
     if (!form.reportValidity()) return;
     trackLanding(copy.eventName);
     const button = form.querySelector("[type=submit]");
-    if (button) button.disabled = true;
+    const label = button ? button.textContent : "";
+    setFormText(copy.errorId, "");
+    setFormText(copy.statusId, "");
+    if (button) {
+      button.disabled = true;
+      button.setAttribute("aria-busy", "true");
+      button.textContent = "Sending…";
+    }
     submitNamedForm(form, endpoint, fields, copy)
-      .catch(() => {
-        setFormText(copy.statusId, "We could not send the form. Try again later.");
+      .catch((err) => {
+        setFormText(copy.statusId, "");
+        showFormMessage(copy.errorId, err && err.status === 429 ? RATE_ERROR : SEND_ERROR);
       })
       .finally(() => {
-        if (button) button.disabled = false;
+        if (button) {
+          button.disabled = false;
+          button.removeAttribute("aria-busy");
+          button.textContent = label;
+        }
+        revealFormMessage(copy.statusId);
+        revealFormMessage(copy.errorId);
+        if (typeof requestAnimationFrame !== "function") return;
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          revealFormMessage(copy.statusId);
+          revealFormMessage(copy.errorId);
+        }));
       });
   });
 }

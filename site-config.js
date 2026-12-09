@@ -21,8 +21,8 @@
         ANALYTICS_DOMAIN = "arturito7ei.github.io"
       Events: waitlist_submit, interest_submit, demo_click.
 */
-const FORM_ENDPOINT = "REPLACE_ME";
-const INTEREST_FORM_ENDPOINT = "REPLACE_ME";
+const FORM_ENDPOINT = "https://silver-board-signup.vercel.app/api/signup";
+const INTEREST_FORM_ENDPOINT = "https://silver-board-signup.vercel.app/api/signup";
 const SHOW_MASTERCLASS = true;
 const ANALYTICS_SRC = "";
 const ANALYTICS_DOMAIN = "";
