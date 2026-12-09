@@ -130,7 +130,7 @@ test("home markup field names match the signup contract", () => {
   assert.match(html, /id="waitlistForm"[\s\S]*name="form" value="beta"/);
   assert.match(html, /id="interestForm"[\s\S]*name="form" value="interest"/);
   assert.match(html, /name="consent" type="checkbox" value="yes"/);
-  for (const value of ["investor", "pr", "social", "partnership", "masterclass"]) {
+  for (const value of ["investor", "pr", "social", "partner", "user_corporate", "masterclass"]) {
     assert.match(html, new RegExp(`<option value="${value}">`));
   }
   const landing = fs.readFileSync(new URL("../landing.js", import.meta.url), "utf8");
@@ -186,6 +186,15 @@ test("rejects the interest form without a known interest type", async () => {
   const unknown = await send(interestFields({ interest_type: "press" }));
   assert.equal(unknown.response.status, 400);
   assert.equal(calls.length, 0);
+});
+
+test("accepts partner, the old partnership value, and user_corporate", async () => {
+  for (const type of ["partner", "partnership", "user_corporate"]) {
+    const { send, store } = harness();
+    const { response } = await send(interestFields({ interest_type: type }));
+    assert.equal(response.status, 200, type);
+    assert.equal(store.rows[0].interest_type, type);
+  }
 });
 
 test("rejects a beta submission when consent is missing or not yes", async () => {
