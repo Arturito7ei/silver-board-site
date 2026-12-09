@@ -55,7 +55,7 @@ const server = http.createServer((req, res) => {
 });
 
 const OLD_CACHE = "silver-board-shell-v3";
-const NEW_CACHE = "silver-board-shell-v16";
+const NEW_CACHE = "silver-board-shell-v17";
 const OLD_SW = `
 const CACHE = ${JSON.stringify(OLD_CACHE)};
 self.addEventListener("install", (event) => {
@@ -361,8 +361,8 @@ async function assertHome(page, label) {
     if (!text.includes(needle)) throw new Error(`${label}: home is missing ${JSON.stringify(needle)}`);
   }
   const betaCopy = await page.locator("#beta").textContent();
-  if (!betaCopy.includes("[BATCH_SIZE]") || !betaCopy.includes("[START_DATE]") || !betaCopy.includes("No number is set.")) {
-    throw new Error(`${label}: beta placeholders are missing`);
+  for (const banned of ["[BATCH_SIZE]", "[START_DATE]", "Batch size:", "Start date:", "No number is set."]) {
+    if (betaCopy.includes(banned)) throw new Error(`${label}: beta form still has ${JSON.stringify(banned)}`);
   }
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
   if (overflow) throw new Error(`${label}: home overflows sideways`);
