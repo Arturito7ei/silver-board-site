@@ -164,6 +164,15 @@ for (const needle of [
 ]) {
   if (!home.includes(needle)) errors.push(`home/index.html is missing ${needle}`);
 }
+for (const needle of ['<option value="partner">Partner</option>', '<option value="user_corporate">User / Corporate User</option>']) {
+  if (!home.includes(needle)) errors.push(`home/index.html is missing ${needle}`);
+}
+if (home.includes(">Partnership<")) errors.push("home/index.html still labels the interest option Partnership");
+for (const [file, text] of [["home/index.html", home], ["terms.html", isFile("terms.html") ? read("terms.html") : ""], ["lib/signup/consent-log.mjs", read("lib/signup/consent-log.mjs")]]) {
+  for (const banned of ["[OPERATOR_NAME]", "[CONTACT_EMAIL]"]) {
+    if (text.includes(banned)) errors.push(`${file} still has ${banned}`);
+  }
+}
 if (!isFile("terms.html")) {
   errors.push("terms.html is missing");
 } else {
@@ -173,24 +182,28 @@ if (!isFile("terms.html")) {
   }
   for (const needle of [
     "Draft, pending legal review",
-    "[OPERATOR_NAME]",
-    "[CONTACT_EMAIL]",
+    "The operator of this site is 7Ei, Zug.",
+    "The place of jurisdiction is Zurich or Zug,",
+    "These providers act on behalf of 7Ei. 7Ei does not sell this data.",
     'id="privacy"',
     'href="index.html"',
   ]) {
     if (!terms.includes(needle)) errors.push(`terms.html is missing ${needle}`);
   }
   if (/fictional/i.test(terms)) errors.push("terms.html must not call the personas fictional");
+  for (const banned of ["legal-placeholder", "[RETENTION]", "[FORM_PROCESSOR]", "[MESSAGING_PROVIDER]", "[ADDRESS]", "[VENUE]", "How long we keep it", "Arturito / 7Ei"]) {
+    if (terms.includes(banned)) errors.push(`terms.html still has ${banned}`);
+  }
 }
 const worker = read("sw.js");
-if (!worker.includes('const CACHE = "silver-board-shell-v15"')) {
-  errors.push("service worker cache is not silver-board-shell-v15");
+if (!worker.includes('const CACHE = "silver-board-shell-v16"')) {
+  errors.push("service worker cache is not silver-board-shell-v16");
 }
 for (const asset of ["./home/index.html", "./terms.html", "./media/demo-loop.mp4", "./media/demo-loop.webm", "./media/demo-poster.jpg", "./media/demo-fallback.webp"]) {
   if (!worker.includes(`"${asset}"`)) errors.push(`service worker shell is missing ${asset}`);
 }
-if (!read("scripts/smoke-about.mjs").includes('const NEW_CACHE = "silver-board-shell-v15"')) {
-  errors.push("smoke test NEW_CACHE is not silver-board-shell-v15");
+if (!read("scripts/smoke-about.mjs").includes('const NEW_CACHE = "silver-board-shell-v16"')) {
+  errors.push("smoke test NEW_CACHE is not silver-board-shell-v16");
 }
 if (isFile("site-config.js")) {
   const cfg = read("site-config.js");

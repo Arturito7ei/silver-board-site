@@ -55,7 +55,7 @@ const server = http.createServer((req, res) => {
 });
 
 const OLD_CACHE = "silver-board-shell-v3";
-const NEW_CACHE = "silver-board-shell-v15";
+const NEW_CACHE = "silver-board-shell-v16";
 const OLD_SW = `
 const CACHE = ${JSON.stringify(OLD_CACHE)};
 self.addEventListener("install", (event) => {
@@ -436,7 +436,7 @@ async function assertHome(page, label) {
   await page.locator("#interestLast").fill("Lovelace");
   await page.locator("#interestMobile").fill("+41790000000");
   await page.locator("#interestEmail").fill("ada@example.com");
-  await page.locator("#interestType").selectOption("partnership");
+  await page.locator("#interestType").selectOption("partner");
   await page.locator("#interestConsent").check();
   await page.locator("#interestForm button[type=submit]").click();
   await page.waitForFunction(() => {
@@ -457,7 +457,7 @@ async function assertHome(page, label) {
     last_name: "Lovelace",
     mobile: "+41790000000",
     email: "ada@example.com",
-    interest_type: "partnership",
+    interest_type: "partner",
     consent: "yes",
   });
   if (leaked.length) throw new Error(`${label}: home sent an unexpected request: ${leaked.join(", ")}`);
@@ -571,7 +571,7 @@ try {
     await assertHomeStill(homeStill);
     await homeStill.goto(`${origin}/terms.html`, { waitUntil: "domcontentloaded" });
     const terms = await homeStill.locator("body").innerText();
-    if (!terms.includes("Privacy notice") || !terms.includes("[OPERATOR_NAME]")) {
+    if (!terms.includes("Privacy notice") || !terms.includes("The operator of this site is 7Ei, Zug.")) {
       throw new Error("terms page is missing its notice");
     }
     const back = await homeStill.locator("footer a[href='index.html']").getAttribute("href");
