@@ -154,9 +154,6 @@ for (const needle of [
   "to contact me about that interest only",
   "add me to the Silver Board waitlist",
   "I do not agree to join the beta list.",
-  "[BATCH_SIZE]",
-  "[START_DATE]",
-  "No number is set.",
   'name="company_website"',
   'href="../terms.html"',
   'href="../terms.html#privacy"',
@@ -195,15 +192,23 @@ if (!isFile("terms.html")) {
     if (terms.includes(banned)) errors.push(`terms.html still has ${banned}`);
   }
 }
+/* The beta form line "Batch size: [BATCH_SIZE]. Start date: [START_DATE]." was removed on purpose. */
+for (const file of ["index.html", "home/index.html", "terms.html", "landing.js", "site-config.js", "app.js"]) {
+  if (!isFile(file)) continue;
+  const text = read(file);
+  for (const banned of ["[BATCH_SIZE]", "[START_DATE]", "legal-placeholder"]) {
+    if (text.includes(banned)) errors.push(`${file} still has ${banned}`);
+  }
+}
 const worker = read("sw.js");
-if (!worker.includes('const CACHE = "silver-board-shell-v16"')) {
-  errors.push("service worker cache is not silver-board-shell-v16");
+if (!worker.includes('const CACHE = "silver-board-shell-v17"')) {
+  errors.push("service worker cache is not silver-board-shell-v17");
 }
 for (const asset of ["./home/index.html", "./terms.html", "./media/demo-loop.mp4", "./media/demo-loop.webm", "./media/demo-poster.jpg", "./media/demo-fallback.webp"]) {
   if (!worker.includes(`"${asset}"`)) errors.push(`service worker shell is missing ${asset}`);
 }
-if (!read("scripts/smoke-about.mjs").includes('const NEW_CACHE = "silver-board-shell-v16"')) {
-  errors.push("smoke test NEW_CACHE is not silver-board-shell-v16");
+if (!read("scripts/smoke-about.mjs").includes('const NEW_CACHE = "silver-board-shell-v17"')) {
+  errors.push("smoke test NEW_CACHE is not silver-board-shell-v17");
 }
 if (isFile("site-config.js")) {
   const cfg = read("site-config.js");
