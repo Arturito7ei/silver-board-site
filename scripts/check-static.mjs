@@ -183,20 +183,23 @@ if (!isFile("terms.html")) {
   if (/fictional/i.test(terms)) errors.push("terms.html must not call the personas fictional");
 }
 const worker = read("sw.js");
-if (!worker.includes('const CACHE = "silver-board-shell-v14"')) {
-  errors.push("service worker cache is not silver-board-shell-v14");
+if (!worker.includes('const CACHE = "silver-board-shell-v15"')) {
+  errors.push("service worker cache is not silver-board-shell-v15");
 }
 for (const asset of ["./home/index.html", "./terms.html", "./media/demo-loop.mp4", "./media/demo-loop.webm", "./media/demo-poster.jpg", "./media/demo-fallback.webp"]) {
   if (!worker.includes(`"${asset}"`)) errors.push(`service worker shell is missing ${asset}`);
 }
-if (!read("scripts/smoke-about.mjs").includes('const NEW_CACHE = "silver-board-shell-v14"')) {
-  errors.push("smoke test NEW_CACHE is not silver-board-shell-v14");
+if (!read("scripts/smoke-about.mjs").includes('const NEW_CACHE = "silver-board-shell-v15"')) {
+  errors.push("smoke test NEW_CACHE is not silver-board-shell-v15");
 }
 if (isFile("site-config.js")) {
   const cfg = read("site-config.js");
-  if (!/FORM_ENDPOINT\s*=/.test(cfg)) errors.push("site-config.js is missing FORM_ENDPOINT");
-  if (!/INTEREST_FORM_ENDPOINT\s*=\s*"REPLACE_ME"/.test(cfg)) {
-    errors.push('site-config.js is missing INTEREST_FORM_ENDPOINT = "REPLACE_ME"');
+  const signup = "https://silver-board-signup.vercel.app/api/signup";
+  if (!cfg.includes(`const FORM_ENDPOINT = "${signup}"`)) {
+    errors.push("site-config.js FORM_ENDPOINT is not the signup URL");
+  }
+  if (!cfg.includes(`const INTEREST_FORM_ENDPOINT = "${signup}"`)) {
+    errors.push("site-config.js INTEREST_FORM_ENDPOINT is not the signup URL");
   }
   if (!/SHOW_MASTERCLASS\s*=\s*true/.test(cfg)) errors.push("site-config.js is missing SHOW_MASTERCLASS = true");
   if (!/ANALYTICS_SRC\s*=/.test(cfg) || !/ANALYTICS_DOMAIN\s*=/.test(cfg)) {

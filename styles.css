@@ -2476,16 +2476,25 @@ html.home-page .landing {
 .form-actions .ghost { flex: 1 1 8rem; }
 .form-error {
   margin: 0;
+  min-width: 0;
+  max-width: 100%;
   color: #f0c8c8;
   font-size: 0.95rem;
   line-height: 1.4;
+  overflow-wrap: break-word;
+  scroll-margin: 0.75rem;
 }
 .form-error:empty { display: none; }
 .form-status {
+  min-width: 0;
   min-height: 1.4em;
+  max-width: 100%;
   margin: 0;
   color: var(--gold);
   font-size: 0.95rem;
+  line-height: 1.4;
+  overflow-wrap: break-word;
+  scroll-margin: 0.75rem;
 }
 dialog.sheet {
   position: fixed;

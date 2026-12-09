@@ -55,7 +55,7 @@ const server = http.createServer((req, res) => {
 });
 
 const OLD_CACHE = "silver-board-shell-v3";
-const NEW_CACHE = "silver-board-shell-v14";
+const NEW_CACHE = "silver-board-shell-v15";
 const OLD_SW = `
 const CACHE = ${JSON.stringify(OLD_CACHE)};
 self.addEventListener("install", (event) => {
@@ -272,11 +272,68 @@ async function assertPublicRoot(page, label) {
   }
 }
 
+const SIGNUP_URL = "https://silver-board-signup.vercel.app/api/signup";
+
+function assertSignupBody(label, entry, expected) {
+  if (!entry) throw new Error(`${label}: signup request was not sent`);
+  if (entry.method !== "POST") throw new Error(`${label}: signup method ${entry.method}`);
+  if (!/application\/x-www-form-urlencoded/i.test(entry.contentType)) {
+    throw new Error(`${label}: signup content type ${entry.contentType}`);
+  }
+  const params = new URLSearchParams(entry.body);
+  const keys = Object.keys(expected);
+  for (const key of keys) {
+    if (!params.has(key)) throw new Error(`${label}: signup body missing ${key}: ${entry.body}`);
+    if (params.get(key) !== expected[key]) throw new Error(`${label}: signup ${key} is ${JSON.stringify(params.get(key))}`);
+  }
+  for (const key of params.keys()) {
+    if (!keys.includes(key)) throw new Error(`${label}: signup has extra field ${key}`);
+  }
+}
+
+async function messageFits(page, id, dialogId) {
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  return page.locator(`#${id}`).evaluate((el, sheetId) => {
+    const text = el.getBoundingClientRect();
+    const dialog = document.getElementById(sheetId).getBoundingClientRect();
+    const style = getComputedStyle(el);
+    return {
+      text: (el.textContent || "").trim(),
+      overflow: el.scrollWidth > el.clientWidth + 1,
+      outside: text.width > 0 && (text.left < dialog.left - 1 || text.right > dialog.right + 1),
+      clipped: text.width > 0 && (text.top < dialog.top - 1 || text.bottom > dialog.bottom + 1),
+      hidden: style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0,
+      pageOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+    };
+  }, dialogId);
+}
+
 async function assertHome(page, label) {
   const leaked = [];
+  const signups = [];
   page.on("request", (req) => {
-    if (req.method() !== "GET") leaked.push(`${req.method()} ${req.url()}`);
+    const url = req.url().split("?")[0];
+    if (req.method() !== "GET" && url !== SIGNUP_URL) leaked.push(`${req.method()} ${req.url()}`);
     if (/plausible|google-analytics|googletagmanager|gtag|segment\.com/i.test(req.url())) leaked.push(req.url());
+  });
+  await page.route(SIGNUP_URL, async (route) => {
+    const request = route.request();
+    const body = request.postData() || "";
+    signups.push({
+      method: request.method(),
+      contentType: request.headers()["content-type"] || "",
+      body,
+    });
+    const interest = /(^|&)form=interest(&|$)/.test(body);
+    const status = interest ? 429 : 200;
+    await route.fulfill({
+      status,
+      headers: {
+        "content-type": "application/json",
+        "access-control-allow-origin": "*",
+      },
+      body: JSON.stringify({ ok: status === 200 }),
+    });
   });
   const response = await page.goto(`http://public.test:${port}/home`, { waitUntil: "domcontentloaded" });
   if (!page.url().endsWith("/home/")) throw new Error(`${label}: /home did not redirect to /home/ (${page.url()})`);
@@ -322,10 +379,26 @@ async function assertHome(page, label) {
   if (!/tick the box to agree/i.test(blocked)) throw new Error(`${label}: beta consent was not required: ${blocked}`);
   await page.locator("#waitlistConsent").check();
   await page.locator("#waitlistForm button[type=submit]").click();
-  const status = (await page.locator("#waitlistStatus").textContent()) || "";
-  if (!/not open yet/i.test(status) || !/did not send/i.test(status)) {
-    throw new Error(`${label}: beta form sent or hid the closed state: ${status}`);
+  await page.waitForFunction(() => {
+    const button = document.querySelector("#waitlistForm button[type=submit]");
+    const status = document.getElementById("waitlistStatus");
+    const error = document.getElementById("waitlistError");
+    return button && !button.disabled && button.getAttribute("aria-busy") !== "true"
+      && /on the list/i.test(status?.textContent || "")
+      && !(error?.textContent || "").trim();
+  });
+  const betaFit = await messageFits(page, "waitlistStatus", "beta");
+  if (betaFit.overflow || betaFit.outside || betaFit.clipped || betaFit.hidden || betaFit.pageOverflow) {
+    throw new Error(`${label}: beta success message does not fit: ${JSON.stringify(betaFit)}`);
   }
+  assertSignupBody(label, signups.find((entry) => /(^|&)form=beta(&|$)/.test(entry.body)), {
+    form: "beta",
+    first_name: "Ada",
+    last_name: "Lovelace",
+    mobile: "+41790000000",
+    email: "ada@example.com",
+    consent: "yes",
+  });
   await page.keyboard.press("Escape");
   await page.waitForSelector("#beta", { state: "hidden" });
   await page.locator(".tier [data-open=interest]").click();
@@ -366,11 +439,28 @@ async function assertHome(page, label) {
   await page.locator("#interestType").selectOption("partnership");
   await page.locator("#interestConsent").check();
   await page.locator("#interestForm button[type=submit]").click();
-  const interestStatus = (await page.locator("#interestStatus").textContent()) || "";
-  if (!/not open yet/i.test(interestStatus) || !/did not send/i.test(interestStatus)) {
-    throw new Error(`${label}: interest form sent or hid the closed state: ${interestStatus}`);
+  await page.waitForFunction(() => {
+    const button = document.querySelector("#interestForm button[type=submit]");
+    const error = document.getElementById("interestError");
+    const status = document.getElementById("interestStatus");
+    return button && !button.disabled && button.getAttribute("aria-busy") !== "true"
+      && /too many attempts/i.test(error?.textContent || "")
+      && !(status?.textContent || "").trim();
+  });
+  const interestFit = await messageFits(page, "interestError", "interest");
+  if (interestFit.overflow || interestFit.outside || interestFit.clipped || interestFit.hidden || interestFit.pageOverflow) {
+    throw new Error(`${label}: interest error message does not fit: ${JSON.stringify(interestFit)}`);
   }
-  if (leaked.length) throw new Error(`${label}: home sent a request while unset: ${leaked.join(", ")}`);
+  assertSignupBody(label, signups.find((entry) => /(^|&)form=interest(&|$)/.test(entry.body)), {
+    form: "interest",
+    first_name: "Ada",
+    last_name: "Lovelace",
+    mobile: "+41790000000",
+    email: "ada@example.com",
+    interest_type: "partnership",
+    consent: "yes",
+  });
+  if (leaked.length) throw new Error(`${label}: home sent an unexpected request: ${leaked.join(", ")}`);
   await page.keyboard.press("Escape");
   const focus = await page.evaluate(() => document.activeElement?.getAttribute("data-open"));
   if (focus !== "interest") throw new Error(`${label}: Esc did not return focus to the tier interest button (${focus})`);
