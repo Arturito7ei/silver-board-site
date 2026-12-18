@@ -2189,6 +2189,11 @@ html.home-page .landing {
   font-size: 1.02rem;
   line-height: 1.55;
 }
+/* On a phone, a slightly narrower measure keeps "dead or alive, fictional or real."
+   and "You get one verdict." from splitting across lines. */
+@media (max-width: 430px) {
+  .landing-lead { max-width: 24rem; }
+}
 .landing-cta {
   display: flex;
   flex-wrap: wrap;
