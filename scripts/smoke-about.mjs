@@ -55,7 +55,7 @@ const server = http.createServer((req, res) => {
 });
 
 const OLD_CACHE = "silver-board-shell-v3";
-const NEW_CACHE = "silver-board-shell-v17";
+const NEW_CACHE = "silver-board-shell-v18";
 const OLD_SW = `
 const CACHE = ${JSON.stringify(OLD_CACHE)};
 self.addEventListener("install", (event) => {

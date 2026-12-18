@@ -136,6 +136,7 @@ const home = read("home/index.html");
 for (const needle of [
   "Silver Board - Your Dream Team in your pocket",
   "Put one decision on the table.",
+  "Create your ideal board of advisors with the principles and methods of the greatest minds, dead or alive, fictional or real.",
   "This form is for the first beta batch of the demo (Tier 1, working name: Demo). There is no price. We will write when a beta seat opens.",
   "You state one decision. Named seats debate it. A Ray Dalio seat chairs the board. The Board names the tensions. You get one Signal (for example PROCEED WITH CONDITIONS). Advice only. You decide.",
   "The demo and beta version. There is no price.",
@@ -201,14 +202,14 @@ for (const file of ["index.html", "home/index.html", "terms.html", "landing.js",
   }
 }
 const worker = read("sw.js");
-if (!worker.includes('const CACHE = "silver-board-shell-v17"')) {
-  errors.push("service worker cache is not silver-board-shell-v17");
+if (!worker.includes('const CACHE = "silver-board-shell-v18"')) {
+  errors.push("service worker cache is not silver-board-shell-v18");
 }
 for (const asset of ["./home/index.html", "./terms.html", "./media/demo-loop.mp4", "./media/demo-loop.webm", "./media/demo-poster.jpg", "./media/demo-fallback.webp"]) {
   if (!worker.includes(`"${asset}"`)) errors.push(`service worker shell is missing ${asset}`);
 }
-if (!read("scripts/smoke-about.mjs").includes('const NEW_CACHE = "silver-board-shell-v17"')) {
-  errors.push("smoke test NEW_CACHE is not silver-board-shell-v17");
+if (!read("scripts/smoke-about.mjs").includes('const NEW_CACHE = "silver-board-shell-v18"')) {
+  errors.push("smoke test NEW_CACHE is not silver-board-shell-v18");
 }
 if (isFile("site-config.js")) {
   const cfg = read("site-config.js");
