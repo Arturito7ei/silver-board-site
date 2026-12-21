@@ -2163,7 +2163,7 @@ html.home-page .landing {
 }
 .landing h1 {
   width: 100%;
-  margin: 0 0 0.7rem;
+  margin: 0 0 0.95rem;
   font-family: var(--font-brand);
   font-size: clamp(1.85rem, 5.4vw, 3.15rem);
   font-weight: 500;
@@ -2172,6 +2172,20 @@ html.home-page .landing {
   word-break: normal;
   hyphens: none;
   text-wrap: pretty;
+}
+.landing h1 .hero-lockup {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.32em;
+  max-width: 100%;
+  vertical-align: middle;
+}
+.landing h1 .hero-lockup .mark {
+  width: 0.92em;
+  height: 0.92em;
+  color: var(--silver);
+  flex-shrink: 0;
 }
 .landing h1 .keep { white-space: nowrap; }
 .subhead {
@@ -2190,7 +2204,7 @@ html.home-page .landing {
   line-height: 1.55;
 }
 /* On a phone, a slightly narrower measure keeps "dead or alive, fictional or real."
-   and "You get one verdict." from splitting across lines. */
+   from splitting awkwardly across lines. */
 @media (max-width: 430px) {
   .landing-lead { max-width: 24rem; }
 }
@@ -2200,7 +2214,7 @@ html.home-page .landing {
   justify-content: center;
   gap: 0.6rem;
   width: min(100%, 28rem);
-  margin: 1.15rem auto 0;
+  margin: 1.2rem auto 0;
 }
 .landing-cta .convene,
 .landing-cta .ghost,
@@ -2229,7 +2243,7 @@ html.home-page .landing {
 }
 .landing-demo {
   width: 100%;
-  margin: 1.5rem 0 0;
+  margin: 1.45rem 0 0;
   min-width: 0;
 }
 .demo-frame {
@@ -2608,8 +2622,23 @@ body.form-open { overflow: hidden; }
     transform: none;
   }
 }
+@media (max-width: 430px) {
+  .landing h1 { margin-bottom: 0.85rem; }
+  .landing-cta { margin-top: 1.05rem; }
+  .landing-demo { margin-top: 1.25rem; }
+}
+@media (max-width: 389px) {
+  .landing-inner {
+    padding-left: max(0.7rem, env(safe-area-inset-left, 0px));
+    padding-right: max(0.7rem, env(safe-area-inset-right, 0px));
+  }
+  .landing h1 { font-size: 1.7rem; }
+}
 @media (min-width: 700px) {
   .landing-inner { padding-top: 1.6rem; }
+  .landing h1 { margin-bottom: 1.05rem; }
+  .landing-cta { margin-top: 1.3rem; }
+  .landing-demo { margin-top: 1.6rem; }
   dialog.sheet {
     left: 50%;
     top: 50%;

@@ -135,9 +135,9 @@ for (const banned of ['id="landing"', 'id="waitlistForm"', 'id="watchDemo"', "pu
 const home = read("home/index.html");
 for (const needle of [
   "Silver Board - Your Dream Team in your pocket",
-  "Put one decision on the table.",
   "Create your ideal board of advisors with the principles and methods of the greatest minds, dead or alive, fictional or real.",
-  "This form is for the first beta batch of the demo (Tier 1, working name: Demo). There is no price. We will write when a beta seat opens.",
+  'id="landingTitle"',
+  'class="hero-lockup"',
   "You state one decision. Named seats debate it. A Ray Dalio seat chairs the board. The Board names the tensions. You get one Signal (for example PROCEED WITH CONDITIONS). Advice only. You decide.",
   "The demo and beta version. There is no price.",
   "Planned. No price published.",
@@ -166,6 +166,13 @@ for (const needle of ['<option value="partner">Partner</option>', '<option value
   if (!home.includes(needle)) errors.push(`home/index.html is missing ${needle}`);
 }
 if (home.includes(">Partnership<")) errors.push("home/index.html still labels the interest option Partnership");
+for (const banned of [
+  "Put one decision on the table.",
+  "You state one decision. Named seats debate it. You get one verdict.",
+  "This form is for the first beta batch of the demo (Tier 1, working name: Demo). There is no price. We will write when a beta seat opens.",
+]) {
+  if (home.includes(banned)) errors.push(`home/index.html still has ${JSON.stringify(banned)}`);
+}
 for (const [file, text] of [["home/index.html", home], ["terms.html", isFile("terms.html") ? read("terms.html") : ""], ["lib/signup/consent-log.mjs", read("lib/signup/consent-log.mjs")]]) {
   for (const banned of ["[OPERATOR_NAME]", "[CONTACT_EMAIL]"]) {
     if (text.includes(banned)) errors.push(`${file} still has ${banned}`);
@@ -202,14 +209,14 @@ for (const file of ["index.html", "home/index.html", "terms.html", "landing.js",
   }
 }
 const worker = read("sw.js");
-if (!worker.includes('const CACHE = "silver-board-shell-v18"')) {
-  errors.push("service worker cache is not silver-board-shell-v18");
+if (!worker.includes('const CACHE = "silver-board-shell-v19"')) {
+  errors.push("service worker cache is not silver-board-shell-v19");
 }
 for (const asset of ["./home/index.html", "./terms.html", "./media/demo-loop.mp4", "./media/demo-loop.webm", "./media/demo-poster.jpg", "./media/demo-fallback.webp"]) {
   if (!worker.includes(`"${asset}"`)) errors.push(`service worker shell is missing ${asset}`);
 }
-if (!read("scripts/smoke-about.mjs").includes('const NEW_CACHE = "silver-board-shell-v18"')) {
-  errors.push("smoke test NEW_CACHE is not silver-board-shell-v18");
+if (!read("scripts/smoke-about.mjs").includes('const NEW_CACHE = "silver-board-shell-v19"')) {
+  errors.push("smoke test NEW_CACHE is not silver-board-shell-v19");
 }
 if (isFile("site-config.js")) {
   const cfg = read("site-config.js");
