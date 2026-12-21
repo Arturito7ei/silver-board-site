@@ -55,7 +55,7 @@ const server = http.createServer((req, res) => {
 });
 
 const OLD_CACHE = "silver-board-shell-v3";
-const NEW_CACHE = "silver-board-shell-v18";
+const NEW_CACHE = "silver-board-shell-v19";
 const OLD_SW = `
 const CACHE = ${JSON.stringify(OLD_CACHE)};
 self.addEventListener("install", (event) => {
@@ -343,8 +343,9 @@ async function assertHome(page, label) {
   if (title !== "Silver Board - Your Dream Team in your pocket") throw new Error(`${label}: home title ${JSON.stringify(title)}`);
   const text = await page.locator("#landing").innerText();
   for (const needle of [
-    "Put one decision on the table.",
-    "This form is for the first beta batch of the demo (Tier 1, working name: Demo). There is no price. We will write when a beta seat opens.",
+    "Silver Board",
+    "Your Dream Team in your pocket",
+    "Create your ideal board of advisors with the principles and methods of the greatest minds, dead or alive, fictional or real.",
     "You get one Signal (for example PROCEED WITH CONDITIONS). Advice only. You decide.",
     "The demo and beta version. There is no price.",
     "Planned. No price published.",
